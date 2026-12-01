@@ -1,0 +1,80 @@
+import { Clock, MapPin, Video, CheckCheck, Star } from "lucide-react";
+import Avatar from "./Avatar.jsx";
+import RatingStars from "./RatingStars.jsx";
+import { splitDate } from "../utils/exchangeUtils.js";
+
+// One session in the list: date block, partner, skills, time, place or link, and its next action.
+// `children` is where SessionsPage puts the ReviewForm when it's open.
+function SessionCard({ session, partner, iTeach, iLearn, canComplete, myReview, isReviewing, onComplete, onStartReview, onOpenProfile, children }) {
+  const date = splitDate(session.date);
+  const isPast = session.status === "completed";
+
+  return (
+    <li className="row session">
+      <div className="session__main">
+        <div className={`date-block${isPast ? " date-block--past" : ""}`} aria-hidden="true">
+          <span className="date-block__month">{date.month}</span>
+          <span className="date-block__day">{date.day}</span>
+          <span className="date-block__weekday">{date.weekday}</span>
+        </div>
+
+        <div className="session__body">
+          <div className="session__title">
+            <Avatar src={partner.photo} name={partner.name} size="sm" />
+            <button type="button" className="link-button" onClick={() => onOpenProfile(partner.id)}>
+              {partner.name}
+            </button>
+          </div>
+          <p className="session__swap">
+            You teach <strong>{iTeach.name}</strong>, you learn <strong>{iLearn.name}</strong>
+          </p>
+          <ul className="session__meta">
+            <li>
+              <Clock aria-hidden="true" />
+              {session.time}
+            </li>
+            {session.format === "online" ? (
+              <li>
+                <Video aria-hidden="true" />
+                {isPast ? (
+                  "Online"
+                ) : (
+                  <a href={session.link} target="_blank" rel="noreferrer">Join online</a>
+                )}
+              </li>
+            ) : (
+              <li>
+                <MapPin aria-hidden="true" />
+                {session.location}
+              </li>
+            )}
+          </ul>
+        </div>
+
+        <div className="session__actions">
+          {canComplete && (
+            <button type="button" className="btn btn--secondary" onClick={() => onComplete(session.id)}>
+              <CheckCheck aria-hidden="true" />
+              Mark as done
+            </button>
+          )}
+          {isPast && !myReview && !isReviewing && (
+            <button type="button" className="btn btn--secondary" onClick={() => onStartReview(session.id)}>
+              <Star aria-hidden="true" />
+              Leave a review
+            </button>
+          )}
+          {isPast && myReview && (
+            <span className="session__reviewed">
+              <span className="label">You rated</span>
+              <RatingStars average={myReview.rating} count={1} showCount={false} />
+            </span>
+          )}
+        </div>
+      </div>
+      {children}
+    </li>
+  );
+}
+
+export default SessionCard;

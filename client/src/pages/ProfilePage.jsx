@@ -1,0 +1,134 @@
+import { useState, useEffect } from "react";
+import { ArrowLeft, Pencil, Send } from "lucide-react";
+import ProfileHeader from "../components/ProfileHeader.jsx";
+import SkillList from "../components/SkillList.jsx";
+import ReviewList from "../components/ReviewList.jsx";
+import ProfileEditForm from "../components/ProfileEditForm.jsx";
+import SwapSkills from "../components/SwapSkills.jsx";
+import StatusBadge from "../components/StatusBadge.jsx";
+import { getSkillsByIds, getReviewsForUser, getAverageRating } from "../utils/userUtils.js";
+import { calculateMatchScore } from "../utils/matchUtils.js";
+import { getLatestRequestBetween } from "../utils/exchangeUtils.js";
+
+// Feature 1: shows any user's profile. On your own profile you can edit it; on someone else's you
+// see how your skills line up and can request a swap.
+function ProfilePage({ user, currentUser, users, skills, categories, reviews, requests, onSaveProfile, onOpenProfile, onRequest, onBack }) {
+  const isOwnProfile = user.id === currentUser.id;
+  // A brand-new account has no skills yet, so its own profile opens straight in edit mode.
+  const needsSkills = isOwnProfile && (user.skillsToTeach.length === 0 || user.skillsToLearn.length === 0);
+  const [isEditing, setIsEditing] = useState(needsSkills);
+
+  // Opening another profile always starts in view mode.
+  useEffect(() => {
+    setIsEditing(needsSkills);
+  }, [user.id]);
+
+  const teaches = getSkillsByIds(skills, user.skillsToTeach);
+  const learns = getSkillsByIds(skills, user.skillsToLearn);
+  const userReviews = getReviewsForUser(reviews, user.id);
+  const rating = getAverageRating(reviews, user.id);
+  const firstName = user.name.split(" ")[0];
+  const match = isOwnProfile ? null : calculateMatchScore(currentUser, user);
+  const latestRequest = isOwnProfile ? null : getLatestRequestBetween(requests, currentUser.id, user.id);
+  const canRequest = match && match.isMutual && (!latestRequest || latestRequest.status === "rejected");
+
+  async function handleSave(updatedUser) {
+    const saved = await onSaveProfile(updatedUser);
+    if (saved) setIsEditing(false);
+  }
+
+  let actions = null;
+  if (isOwnProfile && !isEditing) {
+    actions = (
+      <button type="button" className="btn btn--secondary" onClick={() => setIsEditing(true)}>
+        <Pencil aria-hidden="true" />
+        Edit profile
+      </button>
+    );
+  } else if (canRequest) {
+    actions = (
+      <button type="button" className="btn btn--primary" onClick={() => onRequest(user.id)}>
+        <Send aria-hidden="true" />
+        Request swap
+      </button>
+    );
+  }
+
+  return (
+    <main className="page">
+      <div className="wrap">
+        {!isOwnProfile && (
+          <button type="button" className="btn btn--text page__back" onClick={onBack}>
+            <ArrowLeft aria-hidden="true" />
+            Back
+          </button>
+        )}
+
+        <div className="profile">
+          <aside className="profile__aside">
+            <ProfileHeader user={user} rating={rating} teachCount={teaches.length} learnCount={learns.length}>
+              {actions}
+            </ProfileHeader>
+          </aside>
+
+          <div className="profile__main">
+            {needsSkills && (
+              <section className="card section-card notice-card" aria-labelledby="welcome-title">
+                <h2 id="welcome-title">Welcome to SkillSwap, {firstName}</h2>
+                <p>Add at least one skill you can teach and one you want to learn. That's how we find people to swap with.</p>
+              </section>
+            )}
+            {isEditing ? (
+              <ProfileEditForm
+                user={user}
+                skills={skills}
+                categories={categories}
+                onSave={handleSave}
+                onCancel={() => setIsEditing(false)}
+              />
+            ) : (
+              <>
+                {match && match.isMutual && (
+                  <section className="card section-card section-card--accent" aria-labelledby="swap-title">
+                    <div className="section-card__head">
+                      <h2 id="swap-title">Your swap with {firstName}</h2>
+                      {latestRequest && latestRequest.status !== "rejected" && (
+                        <StatusBadge status={latestRequest.status} />
+                      )}
+                    </div>
+                    <SwapSkills
+                      theyTeachMe={match.theyTeachMe}
+                      iTeachThem={match.iTeachThem}
+                      skills={skills}
+                      partnerName={firstName}
+                    />
+                  </section>
+                )}
+
+                <section className="card section-card" aria-labelledby="about-title">
+                  <h2 id="about-title">About {isOwnProfile ? "you" : firstName}</h2>
+                  <p className="bio">{user.bio || "No bio yet."}</p>
+                </section>
+
+                <section className="card section-card" aria-label="Skills">
+                  <SkillList title="Can teach" skills={teaches} variant="teach" emptyText="No skills to teach listed yet." />
+                  <SkillList title="Wants to learn" skills={learns} variant="learn" emptyText="No skills to learn listed yet." />
+                </section>
+
+                <section className="card section-card" aria-labelledby="reviews-title">
+                  <div className="section-card__head">
+                    <h2 id="reviews-title">Reviews</h2>
+                    <span className="label">{rating.count} total</span>
+                  </div>
+                  <ReviewList reviews={userReviews} users={users} onOpenProfile={onOpenProfile} />
+                </section>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+export default ProfilePage;

@@ -1,0 +1,80 @@
+# Backend — Express + MongoDB
+
+The API lives in `server/`. It stores everything in MongoDB (Atlas) and the React app talks to it through `client/src/api.js`.
+
+## Run it
+
+```bash
+# one time
+cd server && npm install
+# put your connection string in server/.env (MONGODB_URI), then:
+npm run seed      # fills the database with the starter data from client/src/data.js (wipes SkillSwap collections first,
+                  # including accounts created on the site). Demo users log in with their data.js email + SEED_PASSWORD
+
+# every time (two terminals)
+cd server && npm run dev     # API on http://localhost:4000 (restarts on file changes)
+cd client && npm run dev     # site on http://localhost:5173, forwards /api to :4000
+```
+
+Production-style: `cd client && npm run build`, then `cd server && npm start` serves both the API and the built site on port 4000.
+
+## Settings (`server/.env`, never commit it)
+
+| Name | Meaning |
+|---|---|
+| `MONGODB_URI` | Atlas connection string, including the database name `/skillswap` |
+| `PORT` | API port (default 4000; the Vite proxy points here) |
+| `QUICK_LOGIN_USER_ID` | Account the "Quick access" button logs into (`u1`). Remove it to hide the button; it's always off when `NODE_ENV=production` |
+| `SEED_PASSWORD` | Password `npm run seed` gives every demo user (default `skillswap123`) |
+| `NODE_ENV` | Set to `production` when deployed: adds `Secure` to the login cookie and disables Quick access |
+
+`server/.env.example` shows the shape without secrets.
+
+## Files
+
+- `src/index.js` — Express app, routes, error handler, serves `client/dist` when built.
+- `src/db.js` — connects with Mongoose; prints a clear message if the URL is missing or wrong. Retries with public DNS if the Atlas lookup is refused (Windows).
+- `src/auth.js` — password hashing (scrypt), login sessions, the `requireAuth` middleware, failed-login limiter.
+- `src/models/` — `Category`, `Skill`, `User`, `ExchangeRequest`, `Session`, `Review`, `AuthSession`. `_id` is our string id (`u1`, `r3`, …); JSON output renames it to `id`, so responses have the same shape as `data.js`.
+- `src/routes/` — one file per resource.
+- `src/validation.js` — server-side copies of the client validators (the server never trusts the browser).
+- `src/seed.js` — loads `client/src/data.js` into the database.
+
+## How login works
+
+- **Sign up** stores the user with a `passwordHash` (scrypt + random salt, never the password itself). Emails are unique and stored lowercase.
+- **Log in** checks the password and creates an `AuthSession` row. The browser gets a random token in an `HttpOnly; SameSite=Lax` cookie (`skillswap_session`, 30 days). The database only stores a SHA-256 hash of the token; MongoDB deletes expired rows itself (TTL index).
+- Every data route goes through `requireAuth`, which turns the cookie into `req.userId`. No cookie or an expired one → 401, and the site shows the login screen.
+- **Log out** deletes the session row and clears the cookie.
+- Private fields: `email` and `passwordHash` are stripped from every user in API responses; only `/api/auth/me` returns your own email.
+- Protection: same error for unknown email / wrong password; 10 failed logins per IP + email per 15 minutes → 429; non-GET API requests must be JSON (with the SameSite cookie this blocks cross-site forged requests).
+
+## Endpoints
+
+All errors are `{ "error": "message" }` with a 400 / 401 / 403 / 404 / 409 / 415 / 429 status. Every route except `/api/auth/*` and `/api/health` needs a login.
+
+| Method | Path | Body | Rules |
+|---|---|---|---|
+| GET | `/api/auth/me` | | `{ user }` (with email) for the logged-in account, or 401 |
+| GET | `/api/auth/options` | | `{ quickLogin: { name, photo } \| null }` |
+| POST | `/api/auth/signup` | name, email, password | name 1–60; valid email not already used; password ≥ 8; logs in |
+| POST | `/api/auth/login` | email, password | sets the cookie |
+| POST | `/api/auth/quick` | `{}` | logs in as `QUICK_LOGIN_USER_ID` (404 when disabled) |
+| POST | `/api/auth/logout` | `{}` | ends the session |
+| GET | `/api/categories` | | category names in display order |
+| GET | `/api/skills` | | all skills |
+| GET | `/api/users` | | all users |
+| PUT | `/api/users/:id` | name, bio, photo, location, skillsToTeach, skillsToLearn | own profile only; same rules as `validateProfile`; no skill in both lists |
+| GET | `/api/requests` | | requests the current user sent or received |
+| POST | `/api/requests` | toUserId, skillOffered, skillWanted, message | skills must line up both ways; message 1–300; no pending/accepted request between the pair |
+| PATCH | `/api/requests/:id` | status: accepted \| rejected | receiver only; request must be pending |
+| GET | `/api/sessions` | | sessions the current user is in |
+| POST | `/api/sessions` | requestId, date, time, format, location, link | accepted request you're in; no other upcoming session for it; date ≥ today |
+| PATCH | `/api/sessions/:id` | status: completed | participant only; date ≤ today |
+| GET | `/api/reviews` | | all reviews (public) |
+| POST | `/api/reviews` | sessionId, rating, comment | completed session you're in; one review per person per session; reviewee = other participant |
+
+## Next steps
+
+- Forgot password / email verification (needs an email service such as Resend or SendGrid).
+- Deploy: host the server (e.g. Render/Railway) with `MONGODB_URI` set as an environment variable, and allow that host's IP in Atlas → Network Access.

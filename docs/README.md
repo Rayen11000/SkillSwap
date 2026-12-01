@@ -1,0 +1,44 @@
+# SkillSwap docs
+
+- [design-system.md](design-system.md) — colours, fonts, spacing, components, motion. Every component follows it.
+- [backend.md](backend.md) — Express + MongoDB server: setup, settings, endpoints and rules.
+- `client/src/api.js` — every call to the API (plain async functions, used only by App).
+- [components/](components/) — one file per component.
+- Helpers live in `client/src/utils/` (pure functions, documented inline):
+  - `userUtils.js` — users, skills, ratings, dates, profile / login / sign-up validation
+  - `matchUtils.js` — `calculateMatchScore`, `getMatchesForUser`, `filterMatchesByCategory`
+  - `exchangeUtils.js` — requests, sessions, reviews, today's date, request/session/review validation
+
+## Component index
+
+| Component | File | Description |
+|---|---|---|
+| App | [App.md](components/App.md) | Root: login check (AuthPage when logged out), loads all data from the API, owns data state and page switching, holds every data-changing action |
+| AuthPage | [AuthPage.md](components/AuthPage.md) | Page: log in, create an account, or quick access to the demo account |
+| NavBar | [NavBar.md](components/NavBar.md) | Fixed top bar with brand, page links (with counts), the logged-in user and log out |
+| Toast | [Toast.md](components/Toast.md) | Bottom confirmation or error message that hides after 4 seconds |
+| HomePage | [HomePage.md](components/HomePage.md) | Page: landing — pitch, live top matches, how a swap works, a real review |
+| ProfilePage | [ProfilePage.md](components/ProfilePage.md) | Page: any user's profile; edit mode on your own, swap card + request on others |
+| ProfileHeader | [ProfileHeader.md](components/ProfileHeader.md) | Profile summary card: photo, name, rating, location, counts, action slot |
+| ProfileEditForm | [ProfileEditForm.md](components/ProfileEditForm.md) | Draft-based form to edit profile details and skills |
+| SkillPicker | [SkillPicker.md](components/SkillPicker.md) | Toggle skills grouped by category, blocking ones in the other list |
+| SkillList | [SkillList.md](components/SkillList.md) | Read-only titled list of skill chips |
+| SkillChip | [SkillChip.md](components/SkillChip.md) | One skill tag (teach = solid, learn = dashed), optionally a toggle |
+| ReviewList | [ReviewList.md](components/ReviewList.md) | Reviews a user received, with links to reviewers' profiles |
+| RatingStars | [RatingStars.md](components/RatingStars.md) | Five stars + numeric rating + review count |
+| Avatar | [Avatar.md](components/Avatar.md) | Round photo with initials fallback |
+| MatchesPage | [MatchesPage.md](components/MatchesPage.md) | Page (Feature 2): mutual matches ranked by score, with category filter |
+| MatchCard | [MatchCard.md](components/MatchCard.md) | One suggested partner: score, rating, skills both ways, request status, actions |
+| SwapSkills | [SwapSkills.md](components/SwapSkills.md) | The two sides of a swap: they teach you / you teach them |
+| RequestPage | [RequestPage.md](components/RequestPage.md) | Page (Feature 3): compose a request — pick skills, write a message, confirm and send |
+| RequestsPage | [RequestsPage.md](components/RequestsPage.md) | Page (Feature 3): request dashboard with status counts and Received / Sent tabs |
+| RequestRow | [RequestRow.md](components/RequestRow.md) | One request with Accept / Decline / Schedule actions |
+| SessionsPage | [SessionsPage.md](components/SessionsPage.md) | Page (Features 4–5): ready to schedule, upcoming and past sessions, reviews |
+| SessionScheduler | [SessionScheduler.md](components/SessionScheduler.md) | Form to pick date, time, format and place/link for a session |
+| SessionCard | [SessionCard.md](components/SessionCard.md) | One session: date block, partner, details, next action |
+| ReviewForm | [ReviewForm.md](components/ReviewForm.md) | Rate a partner 1–5 stars and write a short review |
+| StarInput | [StarInput.md](components/StarInput.md) | 1–5 star picker built on radio inputs |
+| PageHeader | [PageHeader.md](components/PageHeader.md) | Title row for app pages with description and actions |
+| StatusBadge | [StatusBadge.md](components/StatusBadge.md) | Status pill for requests and sessions |
+| Tabs | [Tabs.md](components/Tabs.md) | Click-only tab bar with counts |
+| ChoiceChips | [ChoiceChips.md](components/ChoiceChips.md) | Single-choice chip group built on radio inputs |

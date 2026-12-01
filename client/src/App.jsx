@@ -1,0 +1,413 @@
+import { useState, useEffect } from "react";
+import NavBar from "./components/NavBar.jsx";
+import Toast from "./components/Toast.jsx";
+import HomePage from "./pages/HomePage.jsx";
+import ProfilePage from "./pages/ProfilePage.jsx";
+import MatchesPage from "./pages/MatchesPage.jsx";
+import RequestPage from "./pages/RequestPage.jsx";
+import RequestsPage from "./pages/RequestsPage.jsx";
+import SessionsPage from "./pages/SessionsPage.jsx";
+import AuthPage from "./pages/AuthPage.jsx";
+import * as api from "./api.js";
+import { getUserById } from "./utils/userUtils.js";
+import { getRequestsForUser, getSessionsForUser, getReviewBy } from "./utils/exchangeUtils.js";
+
+const PAGE_TITLES = {
+  home: "Trade skills, not money",
+  matches: "Matches",
+  requests: "Requests",
+  sessions: "Sessions",
+  request: "Request a swap",
+  auth: "Log in",
+};
+
+// Root component: checks who is logged in (or shows AuthPage), loads all data from the API into state,
+// decides which page to show, and holds every action that changes data.
+// Each handler calls the API, then updates state with the saved result.
+function App() {
+  // "checking" (is anyone logged in?) | "guest" (show AuthPage) | "loading" (fetching data) | "ready" | "error"
+  const [phase, setPhase] = useState("checking");
+  const [loadError, setLoadError] = useState("");
+  const [authOptions, setAuthOptions] = useState({ quickLogin: null });
+  const [reloadKey, setReloadKey] = useState(0);
+  const [currentUserId, setCurrentUserId] = useState(null);
+  const [skills, setSkills] = useState([]);
+  const [skillCategories, setSkillCategories] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [requests, setRequests] = useState([]);
+  const [sessions, setSessions] = useState([]);
+  const [reviews, setReviews] = useState([]);
+
+  const [activePage, setActivePage] = useState("home");
+  const [viewedUserId, setViewedUserId] = useState(null);
+  const [previousPage, setPreviousPage] = useState("home");
+  const [requestTargetId, setRequestTargetId] = useState(null);
+  const [requestsTab, setRequestsTab] = useState("received");
+  const [schedulingRequestId, setSchedulingRequestId] = useState(null);
+  const [notice, setNotice] = useState(null);
+
+  const currentUser = getUserById(users, currentUserId);
+  const viewedUser = getUserById(users, viewedUserId) || currentUser;
+
+  // On start (and on "Try again"): find out who is logged in, then load their data.
+  useEffect(() => {
+    let cancelled = false;
+    setPhase("checking");
+    Promise.all([api.getAccount(), api.getAuthOptions()])
+      .then(([account, options]) => {
+        if (cancelled) return;
+        setAuthOptions(options);
+        if (account) enterApp(account);
+        else setPhase("guest");
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setLoadError(error.message);
+        setPhase("error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+
+  // Start each new screen at the top and keep the tab title in sync.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    let title = phase === "guest" ? PAGE_TITLES.auth : PAGE_TITLES[activePage];
+    if (activePage === "profile" && viewedUser) title = viewedUser.id === currentUserId ? "My profile" : viewedUser.name;
+    document.title = `${title} · SkillSwap`;
+  }, [phase, activePage, viewedUserId, viewedUser?.id, viewedUser?.name, currentUserId]);
+
+  // ---------- Accounts ----------
+  // After login / sign-up / on start with a valid cookie: load everything for this account.
+  // A new account without skills lands on its profile (in edit mode) instead of the home page.
+  function enterApp(account) {
+    const isNew = account.skillsToTeach.length === 0 || account.skillsToLearn.length === 0;
+    setCurrentUserId(account.id);
+    setViewedUserId(account.id);
+    setActivePage(isNew ? "profile" : "home");
+    setPreviousPage("home");
+    setPhase("loading");
+    api
+      .loadAll()
+      .then((data) => {
+        setSkills(data.skills);
+        setSkillCategories(data.categories);
+        setUsers(data.users);
+        setRequests(data.requests);
+        setSessions(data.sessions);
+        setReviews(data.reviews);
+        setPhase("ready");
+      })
+      .catch((error) => {
+        if (error.status === 401) return leaveApp("Your session ended. Please log in again.");
+        setLoadError(error.message);
+        setPhase("error");
+      });
+  }
+
+  // Clears everything that belonged to the logged-in user and shows the login screen.
+  function leaveApp(message) {
+    setCurrentUserId(null);
+    setViewedUserId(null);
+    setUsers([]);
+    setRequests([]);
+    setSessions([]);
+    setReviews([]);
+    setRequestTargetId(null);
+    setSchedulingRequestId(null);
+    setRequestsTab("received");
+    setActivePage("home");
+    setPhase("guest");
+    if (message) showNotice(message);
+  }
+
+  // These return promises so AuthPage can show errors on the form.
+  async function handleLogIn(credentials) {
+    const account = await api.logIn(credentials);
+    enterApp(account);
+    showNotice(`Welcome back, ${account.name.split(" ")[0]}`);
+  }
+
+  async function handleSignUp(details) {
+    const account = await api.signUp(details);
+    enterApp(account);
+    showNotice("Account created. Add your skills to start matching.");
+  }
+
+  async function handleQuickLogIn() {
+    const account = await api.quickLogIn();
+    enterApp(account);
+    showNotice(`Logged in as ${account.name}`);
+  }
+
+  async function handleLogOut() {
+    try {
+      await api.logOut();
+    } catch {
+      // Even if the server can't be reached, forget the user locally.
+    }
+    leaveApp("You've logged out.");
+  }
+
+  // ---------- Navigation ----------
+  function goTo(pageId) {
+    if (pageId !== activePage) setPreviousPage(activePage);
+    setActivePage(pageId);
+    if (pageId === "profile") setViewedUserId(currentUserId);
+    if (pageId !== "sessions") setSchedulingRequestId(null);
+  }
+
+  function openProfile(userId) {
+    setPreviousPage(activePage === "profile" ? previousPage : activePage);
+    setViewedUserId(userId);
+    setActivePage("profile");
+  }
+
+  function startRequest(userId) {
+    setPreviousPage(activePage);
+    setRequestTargetId(userId);
+    setActivePage("request");
+  }
+
+  function startScheduling(requestId) {
+    setSchedulingRequestId(requestId);
+    setActivePage("sessions");
+    window.scrollTo(0, 0);
+  }
+
+  function showNotice(text, tone = "success") {
+    setNotice({ id: Date.now(), text, tone });
+  }
+
+  // A 401 means the login expired (or was ended elsewhere): back to the login screen.
+  function showError(error) {
+    if (error.status === 401) leaveApp("Your session ended. Please log in again.");
+    else showNotice(error.message, "error");
+  }
+
+  // ---------- Data actions ----------
+  // handleSaveProfile and handleSubmitReview resolve to true when saved, false on failure,
+  // so their forms stay open (and keep what was typed) if saving fails.
+  // PUT /api/users/:id
+  async function handleSaveProfile(updatedUser) {
+    try {
+      const saved = await api.updateUser(updatedUser);
+      setUsers((all) => all.map((user) => (user.id === saved.id ? saved : user)));
+      showNotice("Profile saved");
+      return true;
+    } catch (error) {
+      showError(error);
+      return false;
+    }
+  }
+
+  // POST /api/requests
+  async function handleSendRequest(draft) {
+    try {
+      const request = await api.createRequest(draft);
+      setRequests((all) => [request, ...all]);
+      // Close the request page and go back to where the user started (match card / profile now show "Pending").
+      setRequestTargetId(null);
+      setRequestsTab("sent");
+      setActivePage(previousPage === "request" ? "matches" : previousPage);
+      showNotice(`Request sent to ${getUserById(users, draft.toUserId).name}. Track it under Requests → Sent.`);
+    } catch (error) {
+      showError(error);
+    }
+  }
+
+  // PATCH /api/requests/:id { status }
+  async function handleRespondToRequest(requestId, status) {
+    try {
+      const updated = await api.respondToRequest(requestId, status);
+      setRequests((all) => all.map((r) => (r.id === updated.id ? updated : r)));
+      const name = getUserById(users, updated.fromUserId).name;
+      showNotice(status === "accepted" ? `You accepted ${name}'s request. Schedule a session next.` : `Request from ${name} declined`);
+    } catch (error) {
+      showError(error);
+    }
+  }
+
+  // POST /api/sessions
+  async function handleScheduleSession(draft) {
+    try {
+      const session = await api.createSession(draft);
+      setSessions((all) => [...all, session]);
+      setSchedulingRequestId(null);
+      showNotice("Session scheduled");
+    } catch (error) {
+      showError(error);
+    }
+  }
+
+  // PATCH /api/sessions/:id { status: "completed" }
+  async function handleCompleteSession(sessionId) {
+    try {
+      const updated = await api.completeSession(sessionId);
+      setSessions((all) => all.map((s) => (s.id === updated.id ? updated : s)));
+      showNotice("Marked as done. You can leave a review now.");
+    } catch (error) {
+      showError(error);
+    }
+  }
+
+  // POST /api/reviews (the server works out who is being reviewed)
+  async function handleSubmitReview(draft) {
+    if (getReviewBy(reviews, draft.sessionId, currentUserId)) return true;
+    try {
+      const review = await api.createReview({ sessionId: draft.sessionId, rating: draft.rating, comment: draft.comment });
+      setReviews((all) => [...all, review]);
+      showNotice(`Review posted to ${getUserById(users, review.revieweeId).name}'s profile`);
+      return true;
+    } catch (error) {
+      showError(error);
+      return false;
+    }
+  }
+
+  const toast = <Toast notice={notice} onDismiss={() => setNotice(null)} />;
+
+  if (phase === "guest") {
+    return (
+      <>
+        <AuthPage
+          quickLogin={authOptions.quickLogin}
+          onLogIn={handleLogIn}
+          onSignUp={handleSignUp}
+          onQuickLogIn={handleQuickLogIn}
+        />
+        {toast}
+      </>
+    );
+  }
+
+  if (phase !== "ready" || !currentUser) {
+    return (
+      <main className="page">
+        <div className="wrap narrow">
+          {phase === "error" ? (
+            <div className="empty-state" role="alert">
+              <h1 className="form__title">Couldn't load SkillSwap</h1>
+              <p className="empty">{loadError}</p>
+              <button type="button" className="btn btn--primary" onClick={() => setReloadKey(reloadKey + 1)}>
+                Try again
+              </button>
+            </div>
+          ) : (
+            <p className="empty" role="status">Loading…</p>
+          )}
+        </div>
+      </main>
+    );
+  }
+
+  // Nav counts: requests waiting for an answer, past sessions waiting for a review.
+  const pendingReceived = getRequestsForUser(requests, currentUserId).received.filter((r) => r.status === "pending").length;
+  const reviewsDue = getSessionsForUser(sessions, currentUserId).past.filter((s) => !getReviewBy(reviews, s.id, currentUserId)).length;
+  const navLinks = [
+    { id: "matches", label: "Matches" },
+    { id: "requests", label: "Requests", count: pendingReceived },
+    { id: "sessions", label: "Sessions", count: reviewsDue },
+    { id: "profile", label: "Profile" },
+  ];
+  const requestTarget = requestTargetId ? getUserById(users, requestTargetId) : null;
+  const navActive = activePage === "profile" && viewedUserId !== currentUserId ? null : activePage;
+
+  return (
+    <>
+      <NavBar currentUser={currentUser} links={navLinks} activePage={navActive} onNavigate={goTo} onLogOut={handleLogOut} />
+
+      {activePage === "home" && (
+        <HomePage
+          users={users}
+          skills={skills}
+          reviews={reviews}
+          requests={requests}
+          currentUserId={currentUserId}
+          onNavigate={goTo}
+          onOpenProfile={openProfile}
+          onRequest={startRequest}
+        />
+      )}
+
+      {activePage === "profile" && (
+        <ProfilePage
+          user={viewedUser}
+          currentUser={currentUser}
+          users={users}
+          skills={skills}
+          categories={skillCategories}
+          reviews={reviews}
+          requests={requests}
+          onSaveProfile={handleSaveProfile}
+          onOpenProfile={openProfile}
+          onRequest={startRequest}
+          onBack={() => goTo(previousPage === "profile" ? "matches" : previousPage)}
+        />
+      )}
+
+      {activePage === "matches" && (
+        <MatchesPage
+          users={users}
+          currentUserId={currentUserId}
+          skills={skills}
+          categories={skillCategories}
+          reviews={reviews}
+          requests={requests}
+          onOpenProfile={openProfile}
+          onRequest={startRequest}
+        />
+      )}
+
+      {activePage === "request" && requestTarget && (
+        <RequestPage
+          currentUser={currentUser}
+          partner={requestTarget}
+          skills={skills}
+          reviews={reviews}
+          onSend={handleSendRequest}
+          onCancel={() => goTo(previousPage)}
+        />
+      )}
+
+      {activePage === "requests" && (
+        <RequestsPage
+          requests={requests}
+          sessions={sessions}
+          users={users}
+          skills={skills}
+          currentUserId={currentUserId}
+          tab={requestsTab}
+          onTabChange={setRequestsTab}
+          onRespond={handleRespondToRequest}
+          onSchedule={startScheduling}
+          onOpenProfile={openProfile}
+          onFindMatches={() => goTo("matches")}
+        />
+      )}
+
+      {activePage === "sessions" && (
+        <SessionsPage
+          sessions={sessions}
+          requests={requests}
+          reviews={reviews}
+          users={users}
+          skills={skills}
+          currentUserId={currentUserId}
+          schedulingRequestId={schedulingRequestId}
+          onStartScheduling={startScheduling}
+          onCancelScheduling={() => setSchedulingRequestId(null)}
+          onSchedule={handleScheduleSession}
+          onComplete={handleCompleteSession}
+          onSubmitReview={handleSubmitReview}
+          onOpenProfile={openProfile}
+        />
+      )}
+
+      {toast}
+    </>
+  );
+}
+
+export default App;

@@ -1,0 +1,60 @@
+// Every call to the SkillSwap API lives here. Plain async functions (no hooks).
+// In development Vite forwards /api to the Express server (see vite.config.js).
+// Login is a cookie the browser sends automatically; errors carry the HTTP status (401 = logged out).
+
+async function call(path, method = "GET", body) {
+  let response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      headers: body ? { "Content-Type": "application/json" } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw Object.assign(new Error("Can't reach the server. Check your connection and try again."), { status: 0 });
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    // No JSON body means the API itself didn't answer (e.g. the server isn't running).
+    const message = data?.error || "Can't reach the SkillSwap server. Make sure it's running, then try again.";
+    throw Object.assign(new Error(message), { status: data ? response.status : 0 });
+  }
+  return data;
+}
+
+// ---------- Accounts ----------
+// The logged-in account, or null when nobody is logged in.
+export async function getAccount() {
+  try {
+    return (await call("/auth/me")).user;
+  } catch (error) {
+    if (error.status === 401) return null;
+    throw error;
+  }
+}
+export const getAuthOptions = () => call("/auth/options");
+export const logIn = (credentials) => call("/auth/login", "POST", credentials).then((data) => data.user);
+export const signUp = (details) => call("/auth/signup", "POST", details).then((data) => data.user);
+export const quickLogIn = () => call("/auth/quick", "POST", {}).then((data) => data.user);
+export const logOut = () => call("/auth/logout", "POST", {});
+
+// ---------- Data ----------
+// Everything the app needs once logged in, loaded in parallel.
+export async function loadAll() {
+  const [categories, skills, users, requests, sessions, reviews] = await Promise.all([
+    call("/categories"),
+    call("/skills"),
+    call("/users"),
+    call("/requests"),
+    call("/sessions"),
+    call("/reviews"),
+  ]);
+  return { categories, skills, users, requests, sessions, reviews };
+}
+
+export const updateUser = (user) => call(`/users/${user.id}`, "PUT", user);
+export const createRequest = (draft) => call("/requests", "POST", draft);
+export const respondToRequest = (requestId, status) => call(`/requests/${requestId}`, "PATCH", { status });
+export const createSession = (draft) => call("/sessions", "POST", draft);
+export const completeSession = (sessionId) => call(`/sessions/${sessionId}`, "PATCH", { status: "completed" });
+export const createReview = (draft) => call("/reviews", "POST", draft);
