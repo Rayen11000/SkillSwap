@@ -78,7 +78,7 @@ skillswap/
 ```
 
 Run (two terminals): `cd server && npm run dev` (API, :4000) and `cd client && npm run dev` (http://localhost:5173, proxies `/api` to :4000). First time: `npm install` in both folders. `npm run seed` wipes the database in `MONGODB_URI`.
-Client libraries: react, react-dom, lucide-react (icons); dev: vite, @vitejs/plugin-react. No router, no state library.
+Client libraries: react, react-dom, lucide-react (icons), framer-motion (swipe deck only, components only: no hooks from it); dev: vite, @vitejs/plugin-react. No router, no state library.
 Server libraries: express, mongoose, multer, sharp. Env loaded with Node's `--env-file-if-exists` (no dotenv).
 
 ## Data shape (MongoDB collections = `client/src/data.js` exports)
@@ -117,8 +117,10 @@ Derived values (average rating, match score, user's requests) are **computed** i
 - 2026-12-01 **Phase 1 — Photo upload:** PhotoField (sign-up + profile), `POST /api/users/:id/photo`, Multer + sharp, `storage.js`.
 - 2026-12-01 **Phase 2 — Structured skills + practice:** skill entries with language and level, migration script, practice partners (`GET /api/practice`), `type` swap/practice on requests and sessions, seed guard, `DB_NAME`.
 - 2026-12-01 **Phase 3 — Admin, reports, blocking:** admin role (seed only), bans, reports, blocks, admin dashboard and log, settings page.
+- 2026-12-01 **Phase 4 — Swipe deck:** `Swipe` model, deck, mutual likes, match screen, undo (one step), requests with `source: "swipe"`, phone bottom bar.
 
 **In progress**
+- TODO(Phase 5): undo is Premium. `requirePremium` on POST /api/swipes/undo (server/src/routes/swipes.js) and `undoLocked` in App.jsx.
 - Feature phases (stop after each for user testing): 1 photos · 2 structured skills + practice · 3 admin, reports, blocking · 4 swipe · 5 free/premium · 6 chat + notifications · 7 sessions, search, password reset/verification, badges.
 - Development uses `skillswap_dev` (`DB_NAME` in server/.env). The original `skillswap` isn't migrated and its 11 demo users have no email/password. NEVER seed that database: it holds real accounts. Ask before changing `skillswap` in any way.
 
@@ -179,3 +181,6 @@ Derived values (average rating, match score, user's requests) are **computed** i
 - 2026-12-01 — Admin quick access works only from this computer; Vite sends `X-Forwarded-For` (xfwd) so LAN visitors don't look local.
 - 2026-12-01 — AdminPage keeps its own paged lists and gets API functions from App (exception to "data in App state").
 - 2026-12-01 — Admins are created by the seed (development) or `npm run make-admin -- email` (any database; asks first, logs as "cli", uses raw collections so it never creates indexes).
+- 2026-12-01 — Swipe deck is built on the server (`getSwapMatch` in matching.js mirrors calculateMatchScore: keep in sync). Nothing reveals who liked you until it's mutual. `isMutualLike` in swiping.js is shared.
+- 2026-12-01 — Undo keeps one `undoableSwipeId` on the user: one step back only, refused once matched, safe against simultaneous likes.
+- 2026-12-01 — The Matches page still allows requests without a mutual like; only the swipe flow requires it.

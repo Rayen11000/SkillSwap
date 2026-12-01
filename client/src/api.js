@@ -79,6 +79,12 @@ export const getBlocks = () => call("/blocks");
 export const blockUser = (userId) => call("/blocks", "POST", { userId });
 export const unblockUser = (userId) => call(`/blocks/${userId}`, "DELETE", {});
 
+// ---------- Swiping ----------
+export const getSwipeDeck = () => call("/swipes/deck");
+export const getMutualLikes = () => call("/swipes/matches");
+export const sendSwipe = (userId, liked) => call("/swipes", "POST", { userId, liked });
+export const undoSwipe = () => call("/swipes/undo", "POST", {});
+
 // ---------- Admin ----------
 // Lists answer { items, total, page, pages }.
 const query = (params) => new URLSearchParams(params).toString();

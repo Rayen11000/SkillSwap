@@ -24,3 +24,4 @@ Parents: `NavBar`, `ProfileHeader`, `ReviewList`, `PhotoField`, `AuthPage`, `Mat
 
 ## Notes / future backend changes
 - Uploaded photos are paths like `/uploads/avatars/u1-1764590000000.webp` (forwarded by Vite in dev).
+- Size `"xl"`: 160px (128 on phones), used on swipe cards.

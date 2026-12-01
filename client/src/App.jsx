@@ -1,8 +1,10 @@
 import { useState, useEffect } from "react";
+import { ArrowLeftRight, CalendarDays, Layers, Shield, UserRound, Users } from "lucide-react";
 import NavBar from "./components/NavBar.jsx";
 import Toast from "./components/Toast.jsx";
 import HomePage from "./pages/HomePage.jsx";
 import ProfilePage from "./pages/ProfilePage.jsx";
+import SwipePage from "./pages/SwipePage.jsx";
 import MatchesPage from "./pages/MatchesPage.jsx";
 import RequestPage from "./pages/RequestPage.jsx";
 import RequestsPage from "./pages/RequestsPage.jsx";
@@ -17,6 +19,7 @@ import { getRequestsForUser, getSessionsForUser, getReviewBy } from "./utils/exc
 
 const PAGE_TITLES = {
   home: "Trade skills, not money",
+  swipe: "Swipe",
   matches: "Matches",
   requests: "Requests",
   sessions: "Sessions",
@@ -26,6 +29,8 @@ const PAGE_TITLES = {
   admin: "Admin",
   auth: "Log in",
 };
+
+const EMPTY_SWIPES = { status: "loading", error: "", cards: [], hasMore: false, canUndo: false, mutualLikes: [] };
 
 // Root component: checks who is logged in (or shows AuthPage), loads all data from the API into state,
 // decides which page to show, and holds every action that changes data.
@@ -54,6 +59,9 @@ function App() {
   const [previousPage, setPreviousPage] = useState("home");
   const [requestTargetId, setRequestTargetId] = useState(null);
   const [requestType, setRequestType] = useState("swap"); // "swap" | "practice"
+  const [requestSource, setRequestSource] = useState(undefined); // "swipe" when opened from the swipe page
+  const [swipeState, setSwipeState] = useState(EMPTY_SWIPES);
+  const [matchedCard, setMatchedCard] = useState(null); // the "It's a match!" screen
   const [matchesTab, setMatchesTab] = useState("swap"); // "swap" | "practice"
   const [reportTarget, setReportTarget] = useState(null); // { id, name, photo }
   const [requestsTab, setRequestsTab] = useState("received");
@@ -136,6 +144,8 @@ function App() {
     setViewedUserId(null);
     setIsAdmin(false);
     setBlocks([]);
+    setSwipeState(EMPTY_SWIPES);
+    setMatchedCard(null);
     setReportTarget(null);
     setUsers([]);
     setPracticePartners([]);
@@ -203,8 +213,9 @@ function App() {
     setActivePage("profile");
   }
 
-  function startRequest(userId, type = "swap") {
+  function startRequest(userId, type = "swap", source) {
     setRequestType(type);
+    setRequestSource(source);
     setPreviousPage(activePage);
     setRequestTargetId(userId);
     setActivePage("request");
@@ -265,7 +276,7 @@ function App() {
   // POST /api/requests
   async function handleSendRequest(draft) {
     try {
-      const request = await api.createRequest(draft);
+      const request = await api.createRequest({ ...draft, source: requestSource });
       setRequests((all) => [request, ...all]);
       // Close the request page and go back to where the user started (match card / profile now show "Pending").
       setRequestTargetId(null);
@@ -326,6 +337,64 @@ function App() {
     }
   }
 
+  // ---------- Swiping ----------
+  // People in the deck may have joined after `users` was loaded: add them, so their profile can open.
+  function rememberUsers(people) {
+    setUsers((all) => [...all, ...people.filter((person) => !all.some((user) => user.id === person.id))]);
+  }
+
+  // GET /api/swipes/deck and /matches
+  async function handleLoadSwipes() {
+    setSwipeState((state) => ({ ...state, status: "loading" }));
+    try {
+      const [deck, mutualLikes] = await Promise.all([api.getSwipeDeck(), api.getMutualLikes()]);
+      rememberUsers([...deck.cards, ...mutualLikes].map((item) => item.user));
+      setSwipeState({ status: "ready", error: "", ...deck, mutualLikes });
+    } catch (error) {
+      if (error.status === 401) return showError(error);
+      setSwipeState((state) => ({ ...state, status: "error", error: error.message }));
+    }
+  }
+
+  // POST /api/swipes. The card leaves at once and comes back if saving fails.
+  async function handleSwipe(card, liked) {
+    const withoutCard = (cards) => cards.filter((c) => c.user.id !== card.user.id);
+    setSwipeState((state) => ({ ...state, cards: withoutCard(state.cards) }));
+    try {
+      const { matched, canUndo } = await api.sendSwipe(card.user.id, liked);
+      setSwipeState((state) => ({ ...state, canUndo }));
+      if (matched) {
+        setMatchedCard(card);
+        setSwipeState((state) => ({
+          ...state,
+          mutualLikes: [{ ...card, matchedAt: new Date().toISOString() }, ...state.mutualLikes],
+        }));
+      }
+    } catch (error) {
+      showError(error);
+      // 404 / 409: they left the deck (or were already swiped), so don't bring the card back.
+      if (error.status !== 404 && error.status !== 409 && error.status !== 401) {
+        setSwipeState((state) => ({ ...state, cards: [card, ...withoutCard(state.cards)] }));
+      }
+    }
+  }
+
+  // POST /api/swipes/undo
+  async function handleUndoSwipe() {
+    try {
+      const { card } = await api.undoSwipe();
+      setSwipeState((state) => ({
+        ...state,
+        canUndo: false,
+        cards: card ? [card, ...state.cards.filter((c) => c.user.id !== card.user.id)] : state.cards,
+      }));
+      if (!card) showNotice("Swipe undone. This person isn't available any more.");
+    } catch (error) {
+      setSwipeState((state) => ({ ...state, canUndo: false }));
+      showError(error);
+    }
+  }
+
   // ---------- Safety ----------
   // POST /api/reports. Resolves to true when sent.
   async function handleSendReport(draft) {
@@ -350,6 +419,7 @@ function App() {
       setViewedUserId(currentUserId);
       setRequestTargetId(null);
       setSchedulingRequestId(null);
+      setMatchedCard(null);
       applyData(await api.loadAll());
       showNotice(`You blocked ${user.name}. You can undo this in Settings.`);
     } catch (error) {
@@ -436,14 +506,15 @@ function App() {
   // Admins don't swap skills: they get the dashboard and their own profile.
   const navLinks = isAdmin
     ? [
-        { id: "admin", label: "Admin" },
-        { id: "profile", label: "Profile" },
+        { id: "admin", label: "Admin", Icon: Shield },
+        { id: "profile", label: "Profile", Icon: UserRound },
       ]
     : [
-        { id: "matches", label: "Matches" },
-        { id: "requests", label: "Requests", count: pendingReceived },
-        { id: "sessions", label: "Sessions", count: reviewsDue },
-        { id: "profile", label: "Profile" },
+        { id: "swipe", label: "Swipe", Icon: Layers },
+        { id: "matches", label: "Matches", Icon: Users },
+        { id: "requests", label: "Requests", Icon: ArrowLeftRight, count: pendingReceived },
+        { id: "sessions", label: "Sessions", Icon: CalendarDays, count: reviewsDue },
+        { id: "profile", label: "Profile", Icon: UserRound },
       ];
   const homePage = isAdmin ? "admin" : "home";
   const requestTarget = requestTargetId ? getUserById(users, requestTargetId) : null;
@@ -487,6 +558,28 @@ function App() {
           isAdmin={isAdmin}
           hasUpcomingSession={sessions.some((s) => s.status === "upcoming" && s.participants.includes(viewedUser.id))}
           onBack={() => goTo(previousPage === "profile" ? "matches" : previousPage)}
+        />
+      )}
+
+      {activePage === "swipe" && !isAdmin && (
+        <SwipePage
+          swipeState={swipeState}
+          matchedCard={matchedCard}
+          // TODO(Phase 5): true for free users (undo is Premium). Until plans exist everyone can undo.
+          undoLocked={false}
+          currentUser={currentUser}
+          skills={skills}
+          requests={requests}
+          onLoad={handleLoadSwipes}
+          onSwipe={handleSwipe}
+          onUndo={handleUndoSwipe}
+          onCloseMatch={() => setMatchedCard(null)}
+          onRequest={(userId) => {
+            setMatchedCard(null);
+            startRequest(userId, "swap", "swipe");
+          }}
+          onOpenProfile={openProfile}
+          onReport={startReport}
         />
       )}
 

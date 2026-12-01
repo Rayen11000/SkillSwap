@@ -14,6 +14,7 @@ import AuthSession from "./models/AuthSession.js";
 import Report from "./models/Report.js";
 import Block from "./models/Block.js";
 import AdminLog from "./models/AdminLog.js";
+import Swipe from "./models/Swipe.js";
 import { hashPassword } from "./auth.js";
 import {
   skillCategories,
@@ -25,6 +26,7 @@ import {
   reports,
   blocks,
   adminLogs,
+  swipes,
 } from "../../client/src/data.js";
 
 const withMongoId = (items) => items.map(({ id, ...rest }) => ({ _id: id, ...rest }));
@@ -56,6 +58,7 @@ const collections = [
   [Report, withMongoId(reports)],
   [Block, withMongoId(blocks)],
   [AdminLog, withMongoId(adminLogs)],
+  [Swipe, withMongoId(swipes)],
   [AuthSession, []],
 ];
 

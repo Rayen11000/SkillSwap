@@ -147,3 +147,9 @@ Screenshots with the skill's `scripts/shoot.mjs` at 1440, 820 and 390 widths (de
   :root { --nav-h: 56px; --gut: 24px; }
 }
 ```
+
+## Exceptions
+
+- **Swipe deck (Phase 4):** cards may be dragged and fly out (220 ms), the next one fades in, the match screen fades in. framer-motion, with `MotionConfig reducedMotion="user"`. Nothing else uses it.
+- **Phone navigation:** up to 760px the links are a bottom icon bar (60px, icons + 13px labels).
+- Avatar size 160px on swipe cards.

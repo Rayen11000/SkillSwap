@@ -69,3 +69,6 @@ npm run make-admin -- someone@email.com
 | ConfirmButton | [ConfirmButton.md](components/ConfirmButton.md) | Button that asks first |
 | ReportPage | [ReportPage.md](components/ReportPage.md) | Page: report a user |
 | SettingsPage | [SettingsPage.md](components/SettingsPage.md) | Page: settings, block list |
+| SwipePage | [SwipePage.md](components/SwipePage.md) | Page: swipe deck and mutual likes |
+| SwipeCard | [SwipeCard.md](components/SwipeCard.md) | One draggable card |
+| MatchScreen | [MatchScreen.md](components/MatchScreen.md) | It's a match! screen |

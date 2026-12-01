@@ -13,13 +13,13 @@ const skillEntrySchema = new mongoose.Schema(
   { _id: false }
 );
 
-// email, passwordHash, role and banned are private: they are never included in API responses
+// email, passwordHash, role, banned and undoableSwipeId are private: they are never included in API responses
 // (passwordHash isn't even loaded unless a query asks for it with .select("+passwordHash")).
 const userOptions = {
   ...schemaOptions,
   toJSON: {
     transform(doc, ret) {
-      const { _id, email, passwordHash, role, banned, ...rest } = ret;
+      const { _id, email, passwordHash, role, banned, undoableSwipeId, ...rest } = ret;
       return { id: _id, ...rest };
     },
   },
@@ -39,6 +39,7 @@ const userSchema = new mongoose.Schema(
     // Only the seed creates admins; no route sets this.
     role: { type: String, enum: ["user", "admin"], default: "user", index: true },
     banned: { type: Boolean, default: false, index: true },
+    undoableSwipeId: { type: String, default: null }, // the most recent swipe, until it's undone
     joinedAt: { type: String, required: true }, // "YYYY-MM-DD"
   },
   userOptions

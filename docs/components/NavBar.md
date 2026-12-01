@@ -28,3 +28,4 @@ Parent: `App`. Children: `Avatar`. Icon: `LogOut` (lucide-react).
 - Under 760px the brand name and the Profile link hide (the avatar still opens the profile).
 - Later: a user menu (account settings, change password) could replace the single log-out button.
 - `homePage` is where the brand goes (`"home"` or `"admin"`). On phones the links scroll sideways.
+- Links have an `Icon`. Up to 760px wide they become a bottom icon bar (replaces the sideways scroll).

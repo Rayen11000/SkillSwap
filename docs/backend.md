@@ -77,13 +77,17 @@ All errors are `{ "error": "message" }` with a 400 / 401 / 403 / 404 / 409 / 415
 | PUT | `/api/users/:id` | name, bio, photo, location, skillsToTeach, skillsToLearn | own profile only; same rules as `validateProfile`; skills are `{ skillId, language, level }` with a known language and level; each skill listed once; `photo` is empty, an http(s) link, or your unchanged uploaded path |
 | POST | `/api/users/:id/photo` | multipart, one file in `photo`, header `X-Requested-With: SkillSwap` | own profile only; jpg/png/webp (type, extension and real content checked); max 5 MB; saved as 400×400 webp; deletes the old upload |
 | GET | `/api/requests` | | requests the current user sent or received |
-| POST | `/api/requests` | toUserId, type, skillOffered, skillWanted, message | `type` swap (default): skills must line up both ways. practice: same skill on both sides, must be in your shared practice skills. message 1–300; no pending/accepted request **of that type** between the pair |
+| POST | `/api/requests` | toUserId, type, skillOffered, skillWanted, message, source | `source: "swipe"` needs a mutual like (403). `type` swap (default): skills must line up both ways. practice: same skill on both sides, must be in your shared practice skills. message 1–300; no pending/accepted request **of that type** between the pair |
 | PATCH | `/api/requests/:id` | status: accepted \| rejected | receiver only; request must be pending |
 | GET | `/api/sessions` | | sessions the current user is in |
 | POST | `/api/sessions` | requestId, date, time, format, location, link | accepted request you're in; no other upcoming session for it; date ≥ today |
 | PATCH | `/api/sessions/:id` | status: completed | participant only; date ≤ today |
 | GET | `/api/reviews` | | all reviews (public) |
 | POST | `/api/reviews` | sessionId, rating, comment | completed session you're in; one review per person per session; reviewee = other participant |
+| GET | `/api/swipes/deck` | | `{ cards, hasMore, canUndo }`: two-way matches, best first, without people swiped, hidden, or with a pending/accepted swap. Never says who liked you |
+| GET | `/api/swipes/matches` | | mutual likes, newest first |
+| POST | `/api/swipes` | userId, liked | must be in your deck; once per person. `{ matched, canUndo }` |
+| POST | `/api/swipes/undo` | `{}` | takes back only the most recent swipe, unless it became a match. `{ card }`. TODO Phase 5: Premium |
 | GET | `/api/report-reasons` | | `[{ value, label }]` |
 | POST | `/api/reports` | userId, reason, description | description 10–1000; not yourself or an admin; one open report per pair |
 | GET | `/api/blocks` | | people you blocked |

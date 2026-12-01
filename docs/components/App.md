@@ -40,3 +40,4 @@ Parent: `main.jsx`. Children: `AuthPage`, `NavBar`, `HomePage`, `ProfilePage`, `
 - Sign-up creates the account first, then uploads the photo; a failed photo never blocks the account.
 - State added: `skillOptions`, `practicePartners` (GET /api/practice, reloaded after saving the profile), `requestType`, `matchesTab`. `startRequest(userId, type)`.
 - Also holds `isAdmin` (display only), `blocks`, `reportReasons`, `reportTarget`; `handleBlock` / `handleUnblock` reload everything; `adminApi` is passed to AdminPage. Admins land on the dashboard.
+- Swiping: `swipeState`, `matchedCard`, `requestSource`; handlers `handleLoadSwipes`, `handleSwipe` (card leaves at once, returns if saving fails), `handleUndoSwipe`. `rememberUsers` adds deck people to `users`.

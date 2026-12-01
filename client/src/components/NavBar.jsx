@@ -2,7 +2,8 @@ import { LogOut } from "lucide-react";
 import Avatar from "./Avatar.jsx";
 
 // Fixed top bar: brand (goes to homePage), page links with optional counts, the logged-in user and Log out.
-// links: [{ id, label, count? }]
+// On phones the links become an icon bar at the bottom of the screen.
+// links: [{ id, label, Icon, count? }]
 function NavBar({ currentUser, links, activePage, homePage, onNavigate, onLogOut }) {
   return (
     <header className="nav">
@@ -20,7 +21,8 @@ function NavBar({ currentUser, links, activePage, homePage, onNavigate, onLogOut
                 aria-current={activePage === link.id ? "page" : undefined}
                 onClick={() => onNavigate(link.id)}
               >
-                {link.label}
+                <link.Icon className="nav__icon" aria-hidden="true" />
+                <span>{link.label}</span>
                 {link.count > 0 && (
                   <span className="nav__count" aria-label={`${link.count} need attention`}>
                     {link.count}

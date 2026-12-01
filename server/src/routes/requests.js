@@ -6,6 +6,7 @@ import { checkRequestMessage } from "../validation.js";
 import { getPracticeSkills } from "../matching.js";
 import { REQUEST_TYPES } from "../constants.js";
 import { getHiddenUserIds, requireVisible } from "../visibility.js";
+import { isMutualLike } from "../swiping.js";
 
 const router = Router();
 const involving = (userId) => ({ $or: [{ fromUserId: userId }, { toUserId: userId }] });
@@ -37,17 +38,22 @@ function checkRequestSkills(type, me, partner, skillOffered, skillWanted) {
   return null;
 }
 
-// POST /api/requests { toUserId, type, skillOffered, skillWanted, message }
+// POST /api/requests { toUserId, type, skillOffered, skillWanted, message, source }
+// source "swipe": sent from the swipe flow, which needs both people to have liked each other.
 // type: "swap" (default) or "practice" (skillOffered and skillWanted are the same skill)
 router.post("/", async (req, res) => {
-  const { toUserId, type = "swap", skillOffered, skillWanted, message } = req.body;
+  const { toUserId, type = "swap", skillOffered, skillWanted, message, source } = req.body;
   if (!REQUEST_TYPES.includes(type)) throw badRequest("Type must be swap or practice.");
+  if (source !== undefined && source !== "swipe") throw badRequest("Unknown source.");
   requireId(toUserId);
   if (toUserId === req.userId) throw badRequest("You can't send a request to yourself.");
 
   const [me, partner] = await Promise.all([User.findById(req.userId), User.findById(toUserId)]);
   if (!me || !partner) throw new HttpError(404, "User not found.");
   await requireVisible(req.userId, partner._id);
+  if (source === "swipe" && (type !== "swap" || !(await isMutualLike(req.userId, partner._id)))) {
+    throw new HttpError(403, "You can send a request from here once you've both liked each other.");
+  }
 
   const problem = checkRequestSkills(type, me, partner, skillOffered, skillWanted) || checkRequestMessage(message);
   if (problem) throw badRequest(problem);
