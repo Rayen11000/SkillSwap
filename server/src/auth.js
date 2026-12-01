@@ -4,6 +4,7 @@ import { promisify } from "node:util";
 import AuthSession from "./models/AuthSession.js";
 import User from "./models/User.js";
 import { HttpError } from "./errors.js";
+import { isPremium } from "./plans.js";
 
 const scryptAsync = promisify(scrypt);
 const COOKIE_NAME = "skillswap_session";
@@ -96,18 +97,27 @@ export async function getSessionUser(req) {
   return user && !user.banned ? user : null;
 }
 
-// Middleware for every data route: sets req.userId and req.userRole or answers 401.
+// Middleware for every data route: sets req.userId, req.userRole and req.isPremium or answers 401.
 export async function requireAuth(req, res, next) {
   const user = await getSessionUser(req);
   if (!user) throw new HttpError(401, "Please log in to continue.");
   req.userId = user._id;
   req.userRole = user.role;
+  req.isPremium = isPremium(user);
   next();
 }
 
 // Middleware for every admin route (after requireAuth).
 export function requireAdmin(req, res, next) {
   if (req.userRole !== "admin") throw new HttpError(403, "Only admins can do this.");
+  next();
+}
+
+export const premiumRequired = (message) => new HttpError(403, message, "premium_required");
+
+// Middleware for every Premium route (after requireAuth).
+export function requirePremium(req, res, next) {
+  if (!req.isPremium) throw premiumRequired("This is part of Premium.");
   next();
 }
 

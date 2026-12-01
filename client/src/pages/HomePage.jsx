@@ -2,7 +2,7 @@ import { ArrowRight } from "lucide-react";
 import MatchCard from "../components/MatchCard.jsx";
 import Avatar from "../components/Avatar.jsx";
 import RatingStars from "../components/RatingStars.jsx";
-import { getMatchesForUser } from "../utils/matchUtils.js";
+import { withCurrentRatings } from "../utils/matchUtils.js";
 import { getLatestRequestBetween } from "../utils/exchangeUtils.js";
 import { getUserById } from "../utils/userUtils.js";
 
@@ -15,8 +15,8 @@ const STEPS = [
   { title: "Meet, then rate", text: "Agree on a time online or in person. Afterwards, both of you leave a rating that builds trust." },
 ];
 
-function HomePage({ users, skills, reviews, requests, currentUserId, onNavigate, onOpenProfile, onRequest, onReport }) {
-  const matches = getMatchesForUser(users, reviews, currentUserId);
+function HomePage({ users, skills, matches: matchCards, reviews, requests, currentUserId, onNavigate, onOpenProfile, onRequest, onReport }) {
+  const matches = withCurrentRatings(matchCards, reviews);
   const preview = matches.slice(0, 2);
   const featured = [...reviews].sort((a, b) => b.rating - a.rating || b.createdAt.localeCompare(a.createdAt))[0];
   const featuredBy = featured ? getUserById(users, featured.reviewerId) : null;

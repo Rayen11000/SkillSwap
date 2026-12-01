@@ -11,6 +11,7 @@ import RequestsPage from "./pages/RequestsPage.jsx";
 import SessionsPage from "./pages/SessionsPage.jsx";
 import ReportPage from "./pages/ReportPage.jsx";
 import SettingsPage from "./pages/SettingsPage.jsx";
+import PricingPage from "./pages/PricingPage.jsx";
 import AdminPage from "./pages/AdminPage.jsx";
 import AuthPage from "./pages/AuthPage.jsx";
 import * as api from "./api.js";
@@ -26,11 +27,12 @@ const PAGE_TITLES = {
   request: "Request a swap",
   report: "Report a user",
   settings: "Settings",
+  pricing: "Free or Premium",
   admin: "Admin",
   auth: "Log in",
 };
 
-const EMPTY_SWIPES = { status: "loading", error: "", cards: [], hasMore: false, canUndo: false, mutualLikes: [] };
+const EMPTY_SWIPES = { status: "loading", error: "", cards: [], hasMore: false, canUndo: false, mutualLikes: [], likes: [] };
 
 // Root component: checks who is logged in (or shows AuthPage), loads all data from the API into state,
 // decides which page to show, and holds every action that changes data.
@@ -49,6 +51,8 @@ function App() {
   const [reportReasons, setReportReasons] = useState([]);
   const [blocks, setBlocks] = useState([]); // people the user blocked
   const [users, setUsers] = useState([]);
+  const [plan, setPlan] = useState(null); // from GET /api/plan; only decides what is shown, the server enforces it
+  const [matches, setMatches] = useState([]); // swap match cards, best first
   const [practicePartners, setPracticePartners] = useState([]);
   const [requests, setRequests] = useState([]);
   const [sessions, setSessions] = useState([]);
@@ -100,6 +104,18 @@ function App() {
     document.title = `${title} · SkillSwap`;
   }, [phase, activePage, viewedUserId, viewedUser?.id, viewedUser?.name, currentUserId]);
 
+  // Back from Stripe: the webhook can take a few seconds, so check the plan a few times.
+  useEffect(() => {
+    if (phase !== "ready") return;
+    const result = new URLSearchParams(window.location.search).get("checkout");
+    if (!result) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    if (result !== "success") return showNotice("Payment cancelled. Nothing was charged.");
+    showNotice("Thank you! Premium starts as soon as Stripe confirms the payment.");
+    setActivePage("settings");
+    [1500, 4000, 9000].forEach((delay) => setTimeout(refreshPlan, delay));
+  }, [phase]);
+
   // ---------- Accounts ----------
   // After login / sign-up / on start with a valid cookie: load everything for this account.
   // A new account without skills lands on its profile (in edit mode) instead of the home page.
@@ -132,6 +148,8 @@ function App() {
     setReportReasons(data.reportReasons);
     setBlocks(data.blocks);
     setUsers(data.users);
+    setPlan(data.plan);
+    setMatches(data.matches);
     setPracticePartners(data.practicePartners);
     setRequests(data.requests);
     setSessions(data.sessions);
@@ -148,6 +166,8 @@ function App() {
     setMatchedCard(null);
     setReportTarget(null);
     setUsers([]);
+    setPlan(null);
+    setMatches([]);
     setPracticePartners([]);
     setRequests([]);
     setSessions([]);
@@ -238,9 +258,19 @@ function App() {
   }
 
   // A 401 means the login expired (or was ended elsewhere): back to the login screen.
+  // Plan errors mean the plan on screen is out of date (e.g. Premium just ended), so it's loaded again.
   function showError(error) {
-    if (error.status === 401) leaveApp("Your session ended. Please log in again.");
-    else showNotice(error.message, "error");
+    if (error.status === 401) return leaveApp("Your session ended. Please log in again.");
+    if (error.code === "premium_required" || error.code === "limit_reached") refreshPlan();
+    showNotice(error.message, "error");
+  }
+
+  async function refreshPlan() {
+    try {
+      setPlan(await api.getPlan());
+    } catch {
+      // Keep the old numbers; the next action reports any real problem.
+    }
   }
 
   // ---------- Data actions ----------
@@ -257,12 +287,14 @@ function App() {
         saved = await api.uploadPhoto(textSaved.id, photoFile);
       }
       setUsers((all) => all.map((user) => (user.id === saved.id ? saved : user)));
-      // The learning list decides who can practise together, so ask the server again.
-      // The profile is saved either way, so a failure here only leaves the old list on screen.
+      // The skills decide who matches and who can practise together, so ask the server again.
+      // The profile is saved either way, so a failure here only leaves the old lists on screen.
       try {
-        setPracticePartners(await api.getPracticePartners());
+        const [newMatches, newPartners] = await Promise.all([api.getMatches({}), api.getPracticePartners()]);
+        setMatches(newMatches);
+        setPracticePartners(newPartners);
       } catch {
-        showNotice("Profile saved, but practice partners couldn't be refreshed.", "error");
+        showNotice("Profile saved, but your matches couldn't be refreshed.", "error");
         return true;
       }
       showNotice("Profile saved");
@@ -278,6 +310,7 @@ function App() {
     try {
       const request = await api.createRequest({ ...draft, source: requestSource });
       setRequests((all) => [request, ...all]);
+      refreshPlan(); // requests left today
       // Close the request page and go back to where the user started (match card / profile now show "Pending").
       setRequestTargetId(null);
       setRequestsTab("sent");
@@ -347,11 +380,16 @@ function App() {
   async function handleLoadSwipes() {
     setSwipeState((state) => ({ ...state, status: "loading" }));
     try {
-      const [deck, mutualLikes] = await Promise.all([api.getSwipeDeck(), api.getMutualLikes()]);
-      rememberUsers([...deck.cards, ...mutualLikes].map((item) => item.user));
-      setSwipeState({ status: "ready", error: "", ...deck, mutualLikes });
+      const [deck, mutualLikes, likes] = await Promise.all([
+        api.getSwipeDeck(),
+        api.getMutualLikes(),
+        plan.premium ? api.getLikes() : [],
+      ]);
+      rememberUsers([...deck.cards, ...mutualLikes, ...likes].map((item) => item.user));
+      setSwipeState({ status: "ready", error: "", ...deck, mutualLikes, likes });
     } catch (error) {
       if (error.status === 401) return showError(error);
+      if (error.code === "premium_required") refreshPlan();
       setSwipeState((state) => ({ ...state, status: "error", error: error.message }));
     }
   }
@@ -361,7 +399,9 @@ function App() {
     const withoutCard = (cards) => cards.filter((c) => c.user.id !== card.user.id);
     setSwipeState((state) => ({ ...state, cards: withoutCard(state.cards) }));
     try {
-      const { matched, canUndo } = await api.sendSwipe(card.user.id, liked);
+      const { matched, canUndo, swipesLeft } = await api.sendSwipe(card.user.id, liked);
+      setPlan((current) => ({ ...current, swipesLeft }));
+      setSwipeState((state) => ({ ...state, likes: withoutCard(state.likes) }));
       setSwipeState((state) => ({ ...state, canUndo }));
       if (matched) {
         setMatchedCard(card);
@@ -383,6 +423,10 @@ function App() {
   async function handleUndoSwipe() {
     try {
       const { card } = await api.undoSwipe();
+      if (card && plan.premium) {
+        // They may be someone who likes you.
+        api.getLikes().then((likes) => setSwipeState((state) => ({ ...state, likes }))).catch(() => {});
+      }
       setSwipeState((state) => ({
         ...state,
         canUndo: false,
@@ -392,6 +436,45 @@ function App() {
     } catch (error) {
       setSwipeState((state) => ({ ...state, canUndo: false }));
       showError(error);
+    }
+  }
+
+  // ---------- Plan ----------
+  // Runs a plan action that answers with the new plan, then reloads what depends on it (practice partners, badge).
+  async function changePlan(action, doneText) {
+    try {
+      setPlan(await action());
+      showNotice(doneText);
+      applyData(await api.loadAll());
+    } catch (error) {
+      showError(error);
+    }
+  }
+  const handleDemoUpgrade = () => changePlan(api.demoUpgrade, "Welcome to Premium. Nothing was charged.");
+  const handleCancelPlan = () => changePlan(api.cancelPlan, "Premium cancelled. You keep it until the end date.");
+  const handleResumePlan = () => changePlan(api.resumePlan, "Premium stays on.");
+  const handleBoost = () => changePlan(api.startBoost, "You're boosted for the next 24 hours.");
+
+  // Leaves the site for Stripe's payment page.
+  async function handleCheckout() {
+    try {
+      const { url } = await api.startCheckout();
+      window.location.assign(url);
+    } catch (error) {
+      showError(error);
+    }
+  }
+
+  // GET /api/matches with Premium filters
+  async function handleFilterMatches(filters) {
+    try {
+      const cards = await api.getMatches({ ...filters, location: filters.location.trim() });
+      rememberUsers(cards.map((card) => card.user));
+      return cards;
+    } catch (error) {
+      if (error.status === 401) leaveApp("Your session ended. Please log in again.");
+      if (error.code === "premium_required") refreshPlan();
+      throw error;
     }
   }
 
@@ -455,6 +538,7 @@ function App() {
     getStats: adminCall(api.getAdminStats),
     getUsers: adminCall(api.getAdminUsers),
     setBanned: adminCall(api.setUserBanned),
+    setPremium: adminCall(api.setUserPremium),
     removePhoto: adminCall(api.removeUserPhoto),
     getReports: adminCall(api.getAdminReports),
     closeReport: adminCall(api.closeReport),
@@ -480,7 +564,7 @@ function App() {
     );
   }
 
-  if (phase !== "ready" || !currentUser) {
+  if (phase !== "ready" || !currentUser || !plan) {
     return (
       <main className="page">
         <div className="wrap narrow">
@@ -528,6 +612,7 @@ function App() {
         <HomePage
           users={users}
           skills={skills}
+          matches={matches}
           reviews={reviews}
           requests={requests}
           currentUserId={currentUserId}
@@ -555,6 +640,7 @@ function App() {
           onReport={startReport}
           onBlock={handleBlock}
           onOpenSettings={() => goTo("settings")}
+          onUpgrade={plan.premium || isAdmin ? null : () => goTo("pricing")}
           isAdmin={isAdmin}
           hasUpcomingSession={sessions.some((s) => s.status === "upcoming" && s.participants.includes(viewedUser.id))}
           onBack={() => goTo(previousPage === "profile" ? "matches" : previousPage)}
@@ -565,8 +651,8 @@ function App() {
         <SwipePage
           swipeState={swipeState}
           matchedCard={matchedCard}
-          // TODO(Phase 5): true for free users (undo is Premium). Until plans exist everyone can undo.
-          undoLocked={false}
+          plan={plan}
+          onUpgrade={() => goTo("pricing")}
           currentUser={currentUser}
           skills={skills}
           requests={requests}
@@ -589,6 +675,11 @@ function App() {
           currentUserId={currentUserId}
           skills={skills}
           categories={skillCategories}
+          skillOptions={skillOptions}
+          matches={matches}
+          premium={plan.premium}
+          onFilter={handleFilterMatches}
+          onUpgrade={() => goTo("pricing")}
           practicePartners={practicePartners}
           reviews={reviews}
           requests={requests}
@@ -605,6 +696,8 @@ function App() {
           currentUser={currentUser}
           partner={requestTarget}
           type={requestType}
+          plan={plan}
+          onUpgrade={() => goTo("pricing")}
           practiceSkills={(practicePartners.find((p) => p.userId === requestTargetId) || { skills: [] }).skills}
           skills={skills}
           reviews={reviews}
@@ -623,7 +716,27 @@ function App() {
       )}
 
       {activePage === "settings" && (
-        <SettingsPage blocks={blocks} onUnblock={handleUnblock} onBack={() => goTo("profile")} />
+        <SettingsPage
+          plan={plan}
+          isAdmin={isAdmin}
+          blocks={blocks}
+          onUpgrade={() => goTo("pricing")}
+          onCancelPlan={handleCancelPlan}
+          onResumePlan={handleResumePlan}
+          onBoost={handleBoost}
+          onUnblock={handleUnblock}
+          onBack={() => goTo("profile")}
+        />
+      )}
+
+      {activePage === "pricing" && !isAdmin && (
+        <PricingPage
+          plan={plan}
+          onCheckout={handleCheckout}
+          onDemoUpgrade={handleDemoUpgrade}
+          onOpenSettings={() => goTo("settings")}
+          onBack={() => setActivePage(previousPage === "pricing" ? "matches" : previousPage)}
+        />
       )}
 
       {activePage === "admin" && isAdmin && (

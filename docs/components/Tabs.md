@@ -25,3 +25,4 @@ Parent: `RequestsPage`. Children: none.
 
 ## Notes / future backend changes
 - Tab buttons get ids `tab-<id>` so the panel can reference them.
+- A tab can be `locked` (shows a lock).

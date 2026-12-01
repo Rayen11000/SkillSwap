@@ -7,6 +7,8 @@ import { getPracticeSkills } from "../matching.js";
 import { REQUEST_TYPES } from "../constants.js";
 import { getHiddenUserIds, requireVisible } from "../visibility.js";
 import { isMutualLike } from "../swiping.js";
+import { premiumRequired } from "../auth.js";
+import { consume } from "../usage.js";
 
 const router = Router();
 const involving = (userId) => ({ $or: [{ fromUserId: userId }, { toUserId: userId }] });
@@ -39,11 +41,13 @@ function checkRequestSkills(type, me, partner, skillOffered, skillWanted) {
 }
 
 // POST /api/requests { toUserId, type, skillOffered, skillWanted, message, source }
+// Practice requests are Premium to send (anyone can accept). Free users send 3 swap requests a day.
 // source "swipe": sent from the swipe flow, which needs both people to have liked each other.
 // type: "swap" (default) or "practice" (skillOffered and skillWanted are the same skill)
 router.post("/", async (req, res) => {
   const { toUserId, type = "swap", skillOffered, skillWanted, message, source } = req.body;
   if (!REQUEST_TYPES.includes(type)) throw badRequest("Type must be swap or practice.");
+  if (type === "practice" && !req.isPremium) throw premiumRequired("Practice sessions are part of Premium.");
   if (source !== undefined && source !== "swipe") throw badRequest("Unknown source.");
   requireId(toUserId);
   if (toUserId === req.userId) throw badRequest("You can't send a request to yourself.");
@@ -71,17 +75,23 @@ router.post("/", async (req, res) => {
     throw new HttpError(409, `You already have a ${latest.status} ${type} request with ${partner.name}.`);
   }
 
-  const request = await ExchangeRequest.create({
-    fromUserId: req.userId,
-    toUserId,
-    type,
-    skillOffered,
-    skillWanted,
-    message: message.trim(),
-    status: "pending",
-    createdAt: new Date().toISOString(),
-  });
-  res.status(201).json(request);
+  const giveBack = req.isPremium ? null : await consume(req.userId, "requests");
+  try {
+    const request = await ExchangeRequest.create({
+      fromUserId: req.userId,
+      toUserId,
+      type,
+      skillOffered,
+      skillWanted,
+      message: message.trim(),
+      status: "pending",
+      createdAt: new Date().toISOString(),
+    });
+    res.status(201).json(request);
+  } catch (error) {
+    if (giveBack) await giveBack();
+    throw error;
+  }
 });
 
 // PATCH /api/requests/:id { status: "accepted" | "rejected" } -> receiver answers a pending request

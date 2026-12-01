@@ -24,3 +24,4 @@ Parents: `App`. Children: `PageHeader`, `Avatar`, `ConfirmButton`.
 
 ## Notes / future backend changes
 - Later: plan, email, password.
+- Shows PlanCard (not for admins).

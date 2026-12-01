@@ -28,3 +28,4 @@ Parents: `SwipePage`. Children: `Avatar`, `RatingStars`, `SwapSkills`.
 
 ## Notes / future backend changes
 - Vertical touch still scrolls (`touch-action: pan-y`).
+- Shows a Premium badge when `user.premium`.

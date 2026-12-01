@@ -37,17 +37,34 @@ function AdminUsers({ adminApi, onAction }) {
                 <div className="request-row__title">
                   <strong>{user.name}</strong>
                   {user.role === "admin" && <StatusBadge status="admin" />}
+                  {user.premium && <StatusBadge status="premium" />}
                   {user.banned && <StatusBadge status="banned" />}
                 </div>
                 <span className="muted admin-row__wrap">{user.email || "No email"}</span>
                 <span className="label">
                   Joined {formatDate(user.joinedAt)}
                   {user.location && `. ${user.location}`}
+                  {user.premium && `. Premium until ${formatDate(user.premiumUntil)}`}
                 </span>
               </div>
             </div>
             {user.role !== "admin" && (
               <div className="admin-row__actions">
+                {user.premium ? (
+                  <ConfirmButton
+                    label="Revoke Premium"
+                    question={`End ${user.name}'s Premium now? A subscription is cancelled too.`}
+                    confirmLabel="Revoke"
+                    onConfirm={() => onAction(() => adminApi.setPremium(user.id, false), `${user.name} is back on the free plan`, reload)}
+                  />
+                ) : (
+                  <ConfirmButton
+                    label="Grant Premium"
+                    question={`Give ${user.name} 30 days of Premium?`}
+                    confirmLabel="Grant"
+                    onConfirm={() => onAction(() => adminApi.setPremium(user.id, true), `${user.name} has Premium`, reload)}
+                  />
+                )}
                 {user.photo && (
                   <ConfirmButton
                     label="Remove photo"

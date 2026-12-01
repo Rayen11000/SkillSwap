@@ -370,6 +370,8 @@ textarea.input { resize: vertical; min-height: 120px; }
 .badge--resolved { color: var(--status-accepted); background: var(--status-accepted-bg); }
 .badge--dismissed, .badge--admin { color: var(--status-completed); background: var(--status-completed-bg); }
 .badge--banned { color: var(--status-rejected); background: var(--status-rejected-bg); }
+.badge--premium { color: var(--on-accent); background: var(--accent); }
+.badge--free { color: var(--status-completed); background: var(--status-completed-bg); }
 .badge--completed { color: var(--status-completed); background: var(--status-completed-bg); }
 
 /* ---------- Choice chips (radio) ---------- */
@@ -441,7 +443,7 @@ textarea.input { resize: vertical; min-height: 120px; }
 .summary { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-5); }
 .summary__item { background: var(--g-surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--s-5); display: grid; gap: var(--s-2); }
 .summary dd { margin: 0; }
-.summary--wide { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.summary--wide { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 @media (max-width: 1023px) { .summary--wide { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .summary { gap: var(--s-3); } .summary__item { padding: var(--s-4); } }
 .request-row { display: flex; gap: var(--s-5); align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
@@ -674,6 +676,8 @@ textarea.input { resize: vertical; min-height: 120px; }
 @media (max-width: 640px) {
   .admin__filter, .pager { padding-left: var(--s-5); padding-right: var(--s-5); }
   .tabs { overflow-x: auto; overflow-y: hidden; }
+  .tabs { gap: var(--s-3); padding: 0 var(--s-4); }
+  .tabs__tab { flex: none; white-space: nowrap; font-size: var(--t-small); }
 }
 
 /* ---------- Swipe ---------- */
@@ -726,4 +730,35 @@ textarea.input { resize: vertical; min-height: 120px; }
 /* ---------- Phone: keep the toast above the bottom bar ---------- */
 @media (max-width: 760px) {
   .toast { bottom: calc(var(--tabbar-h) + var(--s-4) + env(safe-area-inset-bottom)); }
+}
+
+/* ---------- Plans ---------- */
+.match-card__badges { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; }
+.tabs__lock { width: 14px; height: 14px; margin-left: var(--s-1); color: var(--ink-muted); }
+.upgrade { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--s-4); align-items: center; background: var(--accent-soft); border-color: transparent; }
+.upgrade__icon { width: 24px; height: 24px; color: var(--accent); }
+.upgrade__text { display: grid; gap: var(--s-1); }
+.upgrade__text p { margin: 0; color: var(--ink-text); }
+.upgrade__title { font-size: var(--t-h3); font-family: var(--font-ui); font-weight: 600; line-height: 1.3; }
+.filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: var(--s-3); align-items: end; }
+.filters .btn { height: 48px; }
+.input:disabled { background: var(--g-alt); color: var(--ink-muted); cursor: not-allowed; }
+.plan__text { margin: 0; color: var(--ink-text); }
+.plan__boost { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); flex-wrap: wrap; padding: var(--s-4) 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.plan__boost p { margin: 0; }
+.pricing { width: 100%; border-collapse: collapse; }
+.pricing th, .pricing td { padding: var(--s-3) var(--s-5); text-align: center; border-top: 1px solid var(--line); font-weight: 400; }
+.pricing thead th { border-top: 0; font-weight: 600; padding-top: var(--s-5); vertical-align: top; }
+.pricing th[scope="row"] { text-align: left; }
+.pricing th:last-child, .pricing td:last-child { background: var(--accent-soft); }
+.pricing svg { width: 18px; height: 18px; vertical-align: middle; }
+.pricing td:last-child svg { color: var(--accent); }
+.pricing__price { display: block; font-size: var(--t-small); font-weight: 400; color: var(--ink-muted); }
+.pricing__hint { display: block; }
+@media (max-width: 640px) {
+  .upgrade { grid-template-columns: auto minmax(0, 1fr); }
+  .upgrade .btn { grid-column: 1 / -1; }
+  .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pricing th, .pricing td { padding: var(--s-3) var(--s-2); font-size: var(--t-small); }
+  .pricing th[scope="row"] { padding-left: var(--s-4); }
 }

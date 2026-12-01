@@ -1,8 +1,10 @@
 // Throw `new HttpError(400, "message")` in a route; the error handler in index.js turns it into JSON.
 export class HttpError extends Error {
-  constructor(status, message) {
+  // code: optional short name the client can react to ("premium_required", "limit_reached")
+  constructor(status, message, code) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 

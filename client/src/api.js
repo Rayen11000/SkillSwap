@@ -1,6 +1,7 @@
 // Every call to the SkillSwap API lives here. Plain async functions (no hooks).
 // In development Vite forwards /api to the Express server (see vite.config.js).
-// Login is a cookie the browser sends automatically; errors carry the HTTP status (401 = logged out).
+// Login is a cookie the browser sends automatically; errors carry the HTTP status (401 = logged out)
+// and sometimes a code ("premium_required", "limit_reached").
 
 async function call(path, method = "GET", body) {
   // FormData (a photo upload) sets its own Content-Type; the server checks the custom header instead of JSON.
@@ -22,7 +23,7 @@ async function call(path, method = "GET", body) {
   if (!response.ok) {
     // No JSON body means the API itself didn't answer (e.g. the server isn't running).
     const message = data?.error || "Can't reach the SkillSwap server. Make sure it's running, then try again.";
-    throw Object.assign(new Error(message), { status: data ? response.status : 0 });
+    throw Object.assign(new Error(message), { status: data ? response.status : 0, code: data?.code });
   }
   return data;
 }
@@ -47,22 +48,31 @@ export const logOut = () => call("/auth/logout", "POST", {});
 // ---------- Data ----------
 // Everything the app needs once logged in, loaded in parallel.
 export async function loadAll() {
-  const [categories, skills, skillOptions, reportReasons, blocks, users, practicePartners, requests, sessions, reviews] = await Promise.all([
+  const [categories, skills, skillOptions, reportReasons, blocks, plan, users, matches, practicePartners, requests, sessions, reviews] = await Promise.all([
     call("/categories"),
     call("/skills"),
     call("/skill-options"),
     call("/report-reasons"),
     getBlocks(),
+    getPlan(),
     call("/users"),
+    getMatches({}),
     getPracticePartners(),
     call("/requests"),
     call("/sessions"),
     call("/reviews"),
   ]);
-  return { categories, skills, skillOptions, reportReasons, blocks, users, practicePartners, requests, sessions, reviews };
+  return { categories, skills, skillOptions, reportReasons, blocks, plan, users, matches, practicePartners, requests, sessions, reviews };
 }
 
-export const getPracticePartners = () => call("/practice");
+// Practice is Premium: free users simply have no list.
+export const getPracticePartners = () =>
+  call("/practice").catch((error) => {
+    if (error.code === "premium_required") return [];
+    throw error;
+  });
+// filters: { language, level, location }, all optional and Premium
+export const getMatches = (filters) => call(`/matches?${new URLSearchParams(filters)}`);
 export const updateUser = (user) => call(`/users/${user.id}`, "PUT", user);
 export function uploadPhoto(userId, file) {
   const form = new FormData();
@@ -84,6 +94,15 @@ export const getSwipeDeck = () => call("/swipes/deck");
 export const getMutualLikes = () => call("/swipes/matches");
 export const sendSwipe = (userId, liked) => call("/swipes", "POST", { userId, liked });
 export const undoSwipe = () => call("/swipes/undo", "POST", {});
+export const getLikes = () => call("/swipes/likes");
+
+// ---------- Plan ----------
+export const getPlan = () => call("/plan");
+export const startCheckout = () => call("/plan/checkout", "POST", {});
+export const demoUpgrade = () => call("/plan/demo-upgrade", "POST", {});
+export const cancelPlan = () => call("/plan/cancel", "POST", {});
+export const resumePlan = () => call("/plan/resume", "POST", {});
+export const startBoost = () => call("/plan/boost", "POST", {});
 
 // ---------- Admin ----------
 // Lists answer { items, total, page, pages }.
@@ -91,6 +110,7 @@ const query = (params) => new URLSearchParams(params).toString();
 export const getAdminStats = () => call("/admin/stats");
 export const getAdminUsers = (search, page) => call(`/admin/users?${query({ search, page })}`);
 export const setUserBanned = (userId, banned, reason) => call(`/admin/users/${userId}`, "PATCH", { banned, reason });
+export const setUserPremium = (userId, premium) => call(`/admin/users/${userId}/plan`, "PATCH", { premium });
 export const removeUserPhoto = (userId) => call(`/admin/users/${userId}/photo`, "DELETE", {});
 export const getAdminReports = (status, page) => call(`/admin/reports?${query({ status, page })}`);
 export const closeReport = (reportId, status) => call(`/admin/reports/${reportId}`, "PATCH", { status });

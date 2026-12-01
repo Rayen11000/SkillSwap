@@ -41,3 +41,4 @@ Parent: `main.jsx`. Children: `AuthPage`, `NavBar`, `HomePage`, `ProfilePage`, `
 - State added: `skillOptions`, `practicePartners` (GET /api/practice, reloaded after saving the profile), `requestType`, `matchesTab`. `startRequest(userId, type)`.
 - Also holds `isAdmin` (display only), `blocks`, `reportReasons`, `reportTarget`; `handleBlock` / `handleUnblock` reload everything; `adminApi` is passed to AdminPage. Admins land on the dashboard.
 - Swiping: `swipeState`, `matchedCard`, `requestSource`; handlers `handleLoadSwipes`, `handleSwipe` (card leaves at once, returns if saving fails), `handleUndoSwipe`. `rememberUsers` adds deck people to `users`.
+- Plans: `plan` (GET /api/plan, display only), `matches` (GET /api/matches); `changePlan` for upgrade / cancel / resume / boost, `handleCheckout`, `handleFilterMatches`, `refreshPlan` (also after a `premium_required` or `limit_reached` error). Handles the return from Stripe (`?checkout=`).

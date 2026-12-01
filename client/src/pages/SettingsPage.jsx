@@ -2,11 +2,12 @@ import { ArrowLeft } from "lucide-react";
 import PageHeader from "../components/PageHeader.jsx";
 import Avatar from "../components/Avatar.jsx";
 import ConfirmButton from "../components/ConfirmButton.jsx";
+import PlanCard from "../components/PlanCard.jsx";
 import { formatDate } from "../utils/userUtils.js";
 
-// Account settings. For now: the people you blocked.
+// Account settings: your plan (not for admins) and the people you blocked.
 // blocks: [{ id, name, photo, blockedAt }]
-function SettingsPage({ blocks, onUnblock, onBack }) {
+function SettingsPage({ plan, isAdmin, blocks, onUpgrade, onCancelPlan, onResumePlan, onBoost, onUnblock, onBack }) {
   return (
     <main className="page">
       <div className="wrap narrow stack">
@@ -17,6 +18,10 @@ function SettingsPage({ blocks, onUnblock, onBack }) {
           </button>
           <PageHeader title="Settings" />
         </div>
+
+        {!isAdmin && (
+          <PlanCard plan={plan} onUpgrade={onUpgrade} onCancel={onCancelPlan} onResume={onResumePlan} onBoost={onBoost} />
+        )}
 
         <section className="card section-card" aria-labelledby="blocked-title">
           <h2 id="blocked-title">Blocked people</h2>

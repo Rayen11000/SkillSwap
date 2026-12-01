@@ -35,3 +35,4 @@ Parent: `App`. Children: `ProfileHeader`, `SwapSkills`, `StatusBadge`, `SkillLis
 - Later: GET /api/users/:id and /api/users/:id/reviews.
 - Props `skillOptions`, `practicePartners`: other users' profiles show "Practise with …" and Request practice when possible.
 - Others' profiles: Report user and Block (with a warning when `hasUpcomingSession`). Own profile: Settings (`onOpenSettings`). `isAdmin` hides edit, report and block.
+- `onUpgrade` (free users, own profile) shows See Premium.

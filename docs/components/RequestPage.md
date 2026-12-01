@@ -31,3 +31,4 @@ Parent: `App`. Children: `Avatar`, `RatingStars`, `ChoiceChips`.
 - Later: POST /api/requests. After sending, App returns to the page the user came from (Matches, Profile or Home) and shows a "Request sent" toast; the Requests tab is pre-set to Sent.
 - The confirmation is inline (not a modal), per the Taste Skill rule against modals for forms.
 - Props `type` (`"swap" \| "practice"`) and `practiceSkills`: a practice picks one shared skill, sent as both `skillOffered` and `skillWanted`.
+- `plan` and `onUpgrade`: shows swap requests left today, and a prompt at the limit.

@@ -31,7 +31,10 @@ function PracticeCard({ partner, skills, requestStatus, onOpenProfile, onRequest
       </header>
 
       <div className="match-card__rating">
-        <RatingStars average={rating.average} count={rating.count} />
+        <div className="match-card__badges">
+          <RatingStars average={rating.average} count={rating.count} />
+          {user.premium && <StatusBadge status="premium" />}
+        </div>
         <button
           type="button"
           className="btn btn--text btn--icon"

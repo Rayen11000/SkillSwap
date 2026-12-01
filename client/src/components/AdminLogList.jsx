@@ -3,6 +3,8 @@ import { formatDate } from "../utils/userUtils.js";
 
 const ACTIONS = {
   "user.ban": "banned",
+  "user.grant-premium": "gave Premium to",
+  "user.revoke-premium": "ended the Premium of",
   "user.make-admin": "gave admin rights to",
   "user.unban": "unbanned",
   "user.remove-photo": "removed the photo of",

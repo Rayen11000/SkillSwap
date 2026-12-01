@@ -44,6 +44,7 @@ export const skills = [
 // ---------------------------------------------------------------------------
 // Users — { id, name, email, bio, photo, skillsToTeach[], skillsToLearn[], location, joinedAt }
 // Each skill is { skillId, language (the session is held in), level }.
+// plan / premiumUntil / planCancelled are optional: without them a user is on the free plan.
 // email is the demo login (password: SEED_PASSWORD in server/.env, default "skillswap123"). Never shown publicly.
 // ---------------------------------------------------------------------------
 const skill = (skillId, level, language = "English") => ({ skillId, language, level });
@@ -87,6 +88,8 @@ export const users = [
     ],
     location: "Lyon, France",
     joinedAt: "2026-01-18",
+    plan: "premium",
+    premiumUntil: "2027-12-01T00:00:00Z",
   },
   {
     id: "u3",
@@ -158,6 +161,8 @@ export const users = [
     ],
     location: "Brussels, Belgium",
     joinedAt: "2026-05-14",
+    plan: "premium",
+    premiumUntil: "2026-11-01T00:00:00Z", // expired: counts as free
   },
   {
     id: "u7",
@@ -231,6 +236,9 @@ export const users = [
     ],
     location: "Online only",
     joinedAt: "2026-09-05",
+    plan: "premium",
+    premiumUntil: "2027-06-01T00:00:00Z",
+    planCancelled: true, // keeps Premium until then
   },
   {
     id: "u11",
@@ -260,6 +268,8 @@ export const users = [
     skillsToLearn: [skill("s8", "beginner"), skill("s10", "beginner")],
     location: "Geneva, Switzerland",
     joinedAt: "2026-10-15",
+    plan: "premium",
+    premiumUntil: "2027-12-01T00:00:00Z",
   },
   {
     id: "u14",

@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { schemaOptions, idField } from "./shared.js";
 import { LANGUAGES, LEVELS } from "../constants.js";
+import { isPremium } from "../plans.js";
 
 // One skill a user teaches or learns. The name and category come from the Skill with this id.
 // language: what the session is held in.
@@ -13,14 +14,17 @@ const skillEntrySchema = new mongoose.Schema(
   { _id: false }
 );
 
-// email, passwordHash, role, banned and undoableSwipeId are private: they are never included in API responses
+// Only the fields listed in PUBLIC_FIELDS leave the server; email, passwordHash, role, plan details and the rest are private: they are never included in API responses
 // (passwordHash isn't even loaded unless a query asks for it with .select("+passwordHash")).
+const PUBLIC_FIELDS = ["name", "bio", "photo", "skillsToTeach", "skillsToLearn", "location", "joinedAt"];
+
 const userOptions = {
   ...schemaOptions,
   toJSON: {
     transform(doc, ret) {
-      const { _id, email, passwordHash, role, banned, undoableSwipeId, ...rest } = ret;
-      return { id: _id, ...rest };
+      const result = { id: ret._id };
+      for (const field of PUBLIC_FIELDS) result[field] = ret[field];
+      return { ...result, premium: isPremium(doc) }; // for the Premium badge
     },
   },
 };
@@ -39,12 +43,22 @@ const userSchema = new mongoose.Schema(
     // Only the seed creates admins; no route sets this.
     role: { type: String, enum: ["user", "admin"], default: "user", index: true },
     banned: { type: Boolean, default: false, index: true },
+    // The plan. Only the server sets these (Stripe webhook, demo upgrade, admin). Premium counts while premiumUntil is ahead.
+    plan: { type: String, enum: ["free", "premium"], default: "free" },
+    premiumUntil: { type: Date, default: null },
+    planCancelled: { type: Boolean, default: false },
+    stripeCustomerId: { type: String, default: null },
+    stripeSubscriptionId: { type: String, default: null },
+    stripeEventAt: { type: Number, default: null }, // time of the last Stripe event applied
+    lastBoostAt: { type: Date, default: null },
+    boostedUntil: { type: Date, default: null },
     undoableSwipeId: { type: String, default: null }, // the most recent swipe, until it's undone
     joinedAt: { type: String, required: true }, // "YYYY-MM-DD"
   },
   userOptions
 );
 
+userSchema.index({ plan: 1, premiumUntil: 1 });
 // Used to find practice partners.
 userSchema.index({ "skillsToLearn.skillId": 1, "skillsToLearn.language": 1 });
 

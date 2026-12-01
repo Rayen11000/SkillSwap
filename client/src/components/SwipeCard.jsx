@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { Flag, MapPin } from "lucide-react";
 import Avatar from "./Avatar.jsx";
 import RatingStars from "./RatingStars.jsx";
+import StatusBadge from "./StatusBadge.jsx";
 import SwapSkills from "./SwapSkills.jsx";
 
 // How far (px) or how fast (px/s) a card must be dragged to count as a swipe.
@@ -64,6 +65,7 @@ function SwipeCard({ card, skills, direction, disabled, onSwipe, onOpenProfile, 
               {user.name}
             </button>
           </h2>
+          {user.premium && <StatusBadge status="premium" />}
           <RatingStars average={rating.average} count={rating.count} />
           {user.location && (
             <span className="match-card__meta">

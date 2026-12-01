@@ -15,6 +15,8 @@ import Report from "./models/Report.js";
 import Block from "./models/Block.js";
 import AdminLog from "./models/AdminLog.js";
 import Swipe from "./models/Swipe.js";
+import DailyUsage from "./models/DailyUsage.js";
+import StripeEvent from "./models/StripeEvent.js";
 import { hashPassword } from "./auth.js";
 import {
   skillCategories,
@@ -59,6 +61,8 @@ const collections = [
   [Block, withMongoId(blocks)],
   [AdminLog, withMongoId(adminLogs)],
   [Swipe, withMongoId(swipes)],
+  [DailyUsage, []],
+  [StripeEvent, []],
   [AuthSession, []],
 ];
 

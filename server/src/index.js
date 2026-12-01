@@ -11,6 +11,9 @@ import reviewRoutes from "./routes/reviews.js";
 import authRoutes from "./routes/auth.js";
 import reportRoutes from "./routes/reports.js";
 import swipeRoutes from "./routes/swipes.js";
+import planRoutes from "./routes/plan.js";
+import matchRoutes from "./routes/matches.js";
+import { handleWebhook } from "./billing.js";
 import blockRoutes from "./routes/blocks.js";
 import adminRoutes from "./routes/admin.js";
 import { requireAuth, requireAdmin } from "./auth.js";
@@ -19,6 +22,8 @@ import User from "./models/User.js";
 
 const app = express();
 app.set("trust proxy", "loopback");
+// Before everything else: Stripe signs the raw body, and can't follow the JSON rule below. The signature replaces it.
+app.post("/api/stripe/webhook", express.raw({ type: () => true, limit: "1mb" }), handleWebhook);
 app.use(express.json({ limit: "100kb" }));
 
 // Changes must be sent as JSON. Browsers can't send cross-site JSON with cookies without
@@ -49,6 +54,8 @@ app.use("/api/practice", practiceRoutes);
 app.use("/api/requests", requestRoutes);
 app.use("/api/sessions", sessionRoutes);
 app.use("/api/reviews", reviewRoutes);
+app.use("/api/plan", planRoutes);
+app.use("/api/matches", matchRoutes);
 app.use("/api/swipes", swipeRoutes);
 app.use("/api/reports", reportRoutes);
 app.use("/api/blocks", blockRoutes);
@@ -75,7 +82,7 @@ app.use((error, req, res, next) => {
   if (error.type === "entity.parse.failed") return res.status(400).json({ error: "Invalid JSON." });
   // An id that isn't a string (e.g. an object) is the caller's mistake, not a server failure.
   if (error.name === "CastError") return res.status(400).json({ error: "Invalid id." });
-  if (error.status) return res.status(error.status).json({ error: error.message });
+  if (error.status) return res.status(error.status).json({ error: error.message, code: error.code });
   console.error(error);
   res.status(500).json({ error: "Something went wrong on the server." });
 });

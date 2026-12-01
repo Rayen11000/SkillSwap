@@ -1,6 +1,7 @@
 import { MapPin, CalendarDays } from "lucide-react";
 import Avatar from "./Avatar.jsx";
 import RatingStars from "./RatingStars.jsx";
+import StatusBadge from "./StatusBadge.jsx";
 import { formatDate } from "../utils/userUtils.js";
 
 // Summary card at the top/left of a profile: photo, name, location, rating, counts.
@@ -12,6 +13,7 @@ function ProfileHeader({ user, rating, teachCount, learnCount, children }) {
 
       <div className="profile-header__id">
         <h1 className="profile-header__name">{user.name}</h1>
+        {user.premium && <StatusBadge status="premium" />}
         <RatingStars average={rating.average} count={rating.count} />
         <ul className="profile-header__meta">
           <li>

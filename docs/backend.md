@@ -27,6 +27,9 @@ Production-style: `cd client && npm run build`, then `cd server && npm start` se
 | `PORT` | API port (default 4000; the Vite proxy points here) |
 | `QUICK_LOGIN_USER_ID` | Account the "Quick access" button logs into (`u1`). Remove it to hide the button; it's always off when `NODE_ENV=production` |
 | `QUICK_LOGIN_ADMIN_ID` | Admin for the second Quick access button (`a1`). Only from this computer, never in production |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Optional, test mode only |
+| `CLIENT_URL` | Where Stripe returns to (default `http://localhost:5173`) |
+| `ALLOW_DEMO_UPGRADE` | `true` to allow the demo upgrade in production |
 | `SEED_PASSWORD` | Password `npm run seed` gives every demo user (default `skillswap123`) |
 | `NODE_ENV` | Set to `production` when deployed: adds `Secure` to the login cookie and disables Quick access |
 
@@ -72,22 +75,29 @@ All errors are `{ "error": "message" }` with a 400 / 401 / 403 / 404 / 409 / 415
 | GET | `/api/categories` | | category names in display order |
 | GET | `/api/skills` | | all skills |
 | GET | `/api/skill-options` | | `{ languages, levels }` |
-| GET | `/api/practice` | | practice partners: learning the same skill, in the same session language (required), at the same or adjacent level. `[{ userId, skills: [{ skillId, language, myLevel, theirLevel }] }]` |
+| GET | `/api/practice` | | **Premium.** Practice partners: learning the same skill, in the same session language (required), at the same or adjacent level. `[{ userId, skills: [{ skillId, language, myLevel, theirLevel }] }]` |
 | GET | `/api/users` | | all users |
 | PUT | `/api/users/:id` | name, bio, photo, location, skillsToTeach, skillsToLearn | own profile only; same rules as `validateProfile`; skills are `{ skillId, language, level }` with a known language and level; each skill listed once; `photo` is empty, an http(s) link, or your unchanged uploaded path |
 | POST | `/api/users/:id/photo` | multipart, one file in `photo`, header `X-Requested-With: SkillSwap` | own profile only; jpg/png/webp (type, extension and real content checked); max 5 MB; saved as 400×400 webp; deletes the old upload |
 | GET | `/api/requests` | | requests the current user sent or received |
-| POST | `/api/requests` | toUserId, type, skillOffered, skillWanted, message, source | `source: "swipe"` needs a mutual like (403). `type` swap (default): skills must line up both ways. practice: same skill on both sides, must be in your shared practice skills. message 1–300; no pending/accepted request **of that type** between the pair |
+| POST | `/api/requests` | toUserId, type, skillOffered, skillWanted, message, source | `source: "swipe"` needs a mutual like (403). Swaps: 3 a day on the free plan (429). Practice: **Premium** to send, free to accept. `type` swap (default): skills must line up both ways. practice: same skill on both sides, must be in your shared practice skills. message 1–300; no pending/accepted request **of that type** between the pair |
 | PATCH | `/api/requests/:id` | status: accepted \| rejected | receiver only; request must be pending |
 | GET | `/api/sessions` | | sessions the current user is in |
 | POST | `/api/sessions` | requestId, date, time, format, location, link | accepted request you're in; no other upcoming session for it; date ≥ today |
 | PATCH | `/api/sessions/:id` | status: completed | participant only; date ≤ today |
 | GET | `/api/reviews` | | all reviews (public) |
 | POST | `/api/reviews` | sessionId, rating, comment | completed session you're in; one review per person per session; reviewee = other participant |
+| GET | `/api/plan` | | plan, what's left today, boost, billing mode (`stripe`, `demo`, `none`) |
+| POST | `/api/plan/checkout` | `{}` | Stripe mode only. `{ url }` |
+| POST | `/api/plan/demo-upgrade` | `{}` | demo mode only: 30 days, nothing charged |
+| POST | `/api/plan/cancel`, `/resume` | `{}` | Premium stays until `premiumUntil` |
+| POST | `/api/plan/boost` | `{}` | **Premium.** First in decks for 24 h, once a week |
+| GET | `/api/matches?language=&level=&location=` | | swap match cards, best first. The filters are **Premium** |
+| GET | `/api/swipes/likes` | | **Premium.** People who liked you |
 | GET | `/api/swipes/deck` | | `{ cards, hasMore, canUndo }`: two-way matches, best first, without people swiped, hidden, or with a pending/accepted swap. Never says who liked you |
 | GET | `/api/swipes/matches` | | mutual likes, newest first |
-| POST | `/api/swipes` | userId, liked | must be in your deck; once per person. `{ matched, canUndo }` |
-| POST | `/api/swipes/undo` | `{}` | takes back only the most recent swipe, unless it became a match. `{ card }`. TODO Phase 5: Premium |
+| POST | `/api/swipes` | userId, liked | must be in your deck; once per person; 20 a day on the free plan (429). `{ matched, canUndo, swipesLeft }` |
+| POST | `/api/swipes/undo` | `{}` | **Premium.** Takes back only the most recent swipe, unless it became a match. `{ card }` |
 | GET | `/api/report-reasons` | | `[{ value, label }]` |
 | POST | `/api/reports` | userId, reason, description | description 10–1000; not yourself or an admin; one open report per pair |
 | GET | `/api/blocks` | | people you blocked |
@@ -101,12 +111,20 @@ All errors are `{ "error": "message" }` with a 400 / 401 / 403 / 404 / 409 / 415
 | GET | `/api/admin/stats` | | numbers for the overview |
 | GET | `/api/admin/users?search=&page=` | | name or email contains the text |
 | PATCH | `/api/admin/users/:id` | banned, reason | not yourself or another admin; banning deletes their login sessions |
+| PATCH | `/api/admin/users/:id/plan` | premium | grant adds 30 days; revoke ends it now and cancels a Stripe subscription |
 | DELETE | `/api/admin/users/:id/photo` | `{}` | removes the photo and its file |
 | GET | `/api/admin/reports?status=&page=` | | |
 | PATCH | `/api/admin/reports/:id` | status: resolved \| dismissed | open reports only |
 | GET | `/api/admin/reviews?page=` | | |
 | DELETE | `/api/admin/reviews/:id` | `{}` | |
 | GET | `/api/admin/log?page=` | | who did what, when |
+
+## Plans and payments
+
+- `src/plans.js`: limits, price, `isPremium`. Premium counts while `premiumUntil` is ahead, so it ends by itself. Other users only see `premium: true | false`.
+- `requirePremium` (auth.js) answers 403 with `code: "premium_required"`. Daily limits (`src/usage.js`, atomic counter, days in UTC) answer 429 with `code: "limit_reached"`.
+- `src/billing.js`: Stripe in test mode when both `STRIPE_SECRET_KEY` (`sk_test_`) and `STRIPE_WEBHOOK_SECRET` are set; otherwise the demo upgrade (in production only with `ALLOW_DEMO_UPGRADE=true`).
+- `POST /api/stripe/webhook`: called by Stripe, checked by signature instead of the JSON/CSRF rule and login. Handles `customer.subscription.created / updated / deleted`; duplicates and out-of-order events are ignored. Returning from the payment page never grants anything by itself.
 
 ## Who sees whom
 

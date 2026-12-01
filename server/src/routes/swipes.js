@@ -1,12 +1,15 @@
 import { Router } from "express";
 import Swipe from "../models/Swipe.js";
 import User from "../models/User.js";
-import Review from "../models/Review.js";
 import ExchangeRequest from "../models/ExchangeRequest.js";
 import { HttpError, badRequest, requireId } from "../errors.js";
 import { getSwapMatch } from "../matching.js";
 import { getHiddenUserIds } from "../visibility.js";
 import { isMutualLike } from "../swiping.js";
+import { buildCards, getRatings, mayMatch } from "../cards.js";
+import { requirePremium } from "../auth.js";
+import { consume, getUsed } from "../usage.js";
+import { FREE_LIMITS } from "../plans.js";
 
 const router = Router();
 const DECK_SIZE = 20;
@@ -19,35 +22,6 @@ async function getOpenSwapPartnerIds(userId) {
     $or: [{ fromUserId: userId }, { toUserId: userId }],
   });
   return requests.map((r) => (r.fromUserId === userId ? r.toUserId : r.fromUserId));
-}
-
-async function getRatings(userIds) {
-  const rows = await Review.aggregate([
-    { $match: { revieweeId: { $in: userIds } } },
-    { $group: { _id: "$revieweeId", average: { $avg: "$rating" }, count: { $sum: 1 } } },
-  ]);
-  return (id) => {
-    const row = rows.find((r) => r._id === id);
-    return row ? { average: Math.round(row.average * 10) / 10, count: row.count } : { average: null, count: 0 };
-  };
-}
-
-// Cards for these users, best match first: score, then fit, then rating, then name.
-// Nothing in a card says whether that person liked you.
-async function buildCards(me, users) {
-  const ratingOf = await getRatings(users.map((user) => user._id));
-  return users
-    .flatMap((user) => {
-      const match = getSwapMatch(me, user);
-      return match ? [{ user, ...match, rating: ratingOf(user._id) }] : [];
-    })
-    .sort(
-      (a, b) =>
-        b.score - a.score ||
-        b.fit - a.fit ||
-        (b.rating.average || 0) - (a.rating.average || 0) ||
-        a.user.name.localeCompare(b.user.name)
-    );
 }
 
 async function getMe(req) {
@@ -79,11 +53,19 @@ router.get("/deck", async (req, res) => {
   const { swiped, others } = await getExcludedIds(me);
   const users = await User.find({
     _id: { $nin: [...others, ...swiped] },
-    "skillsToLearn.skillId": { $in: me.skillsToTeach.map((entry) => entry.skillId) },
-    "skillsToTeach.skillId": { $in: me.skillsToLearn.map((entry) => entry.skillId) },
+    ...mayMatch(me),
   });
-  const cards = await buildCards(me, users);
+  const cards = await buildCards(me, users, { boostFirst: true });
   res.json({ cards: cards.slice(0, DECK_SIZE), hasMore: cards.length > DECK_SIZE, canUndo: await canUndo(me) });
+});
+
+// Premium. GET /api/swipes/likes -> cards of people who liked you and you haven't swiped yet
+router.get("/likes", requirePremium, async (req, res) => {
+  const me = await getMe(req);
+  const { swiped, others } = await getExcludedIds(me);
+  const likerIds = await Swipe.distinct("from", { to: me._id, liked: true });
+  const users = await User.find({ _id: { $in: likerIds, $nin: [...others, ...swiped] } });
+  res.json(await buildCards(me, users));
 });
 
 // GET /api/swipes/matches -> mutual likes, newest first: [{ user, theyTeachMe, iTeachThem, rating, matchedAt }]
@@ -103,8 +85,8 @@ router.get("/matches", async (req, res) => {
   res.json(list.sort((a, b) => b.matchedAt.localeCompare(a.matchedAt)));
 });
 
-// POST /api/swipes { userId, liked } -> { matched, canUndo }
-// Only for someone who could be in your deck right now, and only once per person.
+// POST /api/swipes { userId, liked } -> { matched, canUndo, swipesLeft (null: no limit) }
+// Free users have a daily limit. Only for someone who could be in your deck right now, and only once per person.
 router.post("/", async (req, res) => {
   const { userId, liked } = req.body;
   requireId(userId);
@@ -115,23 +97,25 @@ router.post("/", async (req, res) => {
   const other = others.includes(userId) ? null : await User.findById(userId);
   if (!other || !getSwapMatch(me, other)) throw new HttpError(404, "This person isn't in your deck.");
 
+  const giveBack = req.isPremium ? null : await consume(me._id, "swipes");
   let swipe;
   try {
     swipe = await Swipe.create({ from: me._id, to: other._id, liked, createdAt: new Date().toISOString() });
   } catch (error) {
+    if (giveBack) await giveBack();
     if (error.code === 11000) throw new HttpError(409, "You've already swiped on this person.");
     throw error;
   }
   // Checked after saving: when both like at the same moment, at least one of them sees the match.
   const matched = liked && (await isMutualLike(me._id, other._id));
   await User.updateOne({ _id: me._id }, { undoableSwipeId: swipe._id });
-  res.status(201).json({ matched, canUndo: !matched });
+  const swipesLeft = req.isPremium ? null : Math.max(0, FREE_LIMITS.swipes - (await getUsed(me._id, "swipes")));
+  res.status(201).json({ matched, canUndo: !matched, swipesLeft });
 });
 
-// POST /api/swipes/undo -> { card } takes back the most recent swipe (one step only), unless it became a match.
+// Premium. POST /api/swipes/undo -> { card } takes back the most recent swipe (one step only), unless it became a match.
 // card is the person's card, or null when they can't be in the deck any more.
-// TODO(Phase 5): Premium only. Add requirePremium here; until plans exist everyone can use it.
-router.post("/undo", async (req, res) => {
+router.post("/undo", requirePremium, async (req, res) => {
   const me = await getMe(req);
   const swipe = me.undoableSwipeId ? await Swipe.findById(me.undoableSwipeId) : null;
   if (!swipe || swipe.from !== me._id) throw new HttpError(409, "There's no swipe to undo.");

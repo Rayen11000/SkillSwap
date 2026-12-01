@@ -23,6 +23,16 @@ npm run make-admin -- someone@email.com
 - The change is saved in the admin log (Admin page, Log tab) as "Command line".
 - Admins don't take part in swaps: they disappear from matches, and their requests and sessions are hidden from partners. Use a separate account for admin work.
 
+## Turning on Stripe (test mode)
+
+Without keys the pricing page shows "Demo upgrade (no payment)". To use Stripe's test mode instead:
+
+1. Create a free Stripe account and copy the test secret key (`sk_test_...`) into `server/.env` as `STRIPE_SECRET_KEY`.
+2. Install the Stripe CLI, run `stripe listen --forward-to localhost:4000/api/stripe/webhook` and copy the `whsec_...` it prints into `STRIPE_WEBHOOK_SECRET`.
+3. Restart the server. Pay with the test card 4242 4242 4242 4242.
+
+Both values are needed. Live keys are refused.
+
 ## Component index
 
 | Component | File | Description |
@@ -72,3 +82,8 @@ npm run make-admin -- someone@email.com
 | SwipePage | [SwipePage.md](components/SwipePage.md) | Page: swipe deck and mutual likes |
 | SwipeCard | [SwipeCard.md](components/SwipeCard.md) | One draggable card |
 | MatchScreen | [MatchScreen.md](components/MatchScreen.md) | It's a match! screen |
+| PricingPage | [PricingPage.md](components/PricingPage.md) | Page: Free or Premium |
+| PlanCard | [PlanCard.md](components/PlanCard.md) | Your plan, in Settings |
+| UpgradePrompt | [UpgradePrompt.md](components/UpgradePrompt.md) | Explains a Premium lock |
+| LikesList | [LikesList.md](components/LikesList.md) | People who liked you (Premium) |
+| MatchFilters | [MatchFilters.md](components/MatchFilters.md) | Premium filters on Matches |

@@ -23,3 +23,4 @@ Parents: `AdminPage`. Children: `PagedList`, `ConfirmButton`, `StatusBadge`, `Av
 
 ## Notes / future backend changes
 - Other admins have no actions.
+- Grant / revoke Premium.

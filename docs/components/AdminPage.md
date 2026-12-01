@@ -24,3 +24,4 @@ Parents: `App`. Children: `PageHeader`, `Tabs`, `AdminReports`, `AdminUsers`, `A
 
 ## Notes / future backend changes
 - Premium numbers and grant/revoke arrive in Phase 5.
+- Premium tile.

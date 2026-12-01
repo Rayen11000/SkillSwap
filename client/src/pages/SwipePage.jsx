@@ -7,20 +7,24 @@ import Avatar from "../components/Avatar.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
 import SwipeCard from "../components/SwipeCard.jsx";
 import MatchScreen from "../components/MatchScreen.jsx";
+import LikesList from "../components/LikesList.jsx";
+import UpgradePrompt from "../components/UpgradePrompt.jsx";
 import { getLatestRequestBetween, canRequestExchange } from "../utils/exchangeUtils.js";
 import { formatDate } from "../utils/userUtils.js";
 
 // Swipe deck: right (like) or left (pass) on people whose swap works both ways, and the list of mutual likes.
-// swipeState: { status: "loading" | "ready" | "error", error, cards, hasMore, canUndo, mutualLikes }
-// matchedCard: the person just matched with, or null. undoLocked: undo is shown with a lock (free plan).
-function SwipePage({ swipeState, matchedCard, undoLocked, currentUser, skills, requests, onLoad, onSwipe, onUndo, onCloseMatch, onRequest, onOpenProfile, onReport }) {
+// swipeState: { status: "loading" | "ready" | "error", error, cards, hasMore, canUndo, mutualLikes, likes }
+// matchedCard: the person just matched with, or null. plan: free users have a daily limit, and undo and likes are locked.
+function SwipePage({ swipeState, matchedCard, plan, currentUser, skills, requests, onLoad, onSwipe, onUndo, onCloseMatch, onRequest, onUpgrade, onOpenProfile, onReport }) {
   const [tab, setTab] = useState("deck");
   const [direction, setDirection] = useState("right");
   const [busy, setBusy] = useState(false);
 
-  const { status, error, cards, hasMore, canUndo, mutualLikes } = swipeState;
+  const { status, error, cards, hasMore, canUndo, mutualLikes, likes } = swipeState;
+  const { premium, swipesLeft } = plan;
+  const limitReached = !premium && swipesLeft === 0;
   const top = status === "ready" ? cards[0] : null;
-  const deckActive = tab === "deck" && !matchedCard && Boolean(top) && !busy;
+  const deckActive = tab === "deck" && !matchedCard && Boolean(top) && !busy && !limitReached;
 
   // Fresh deck each time the page opens.
   useEffect(() => {
@@ -38,6 +42,13 @@ function SwipePage({ swipeState, matchedCard, undoLocked, currentUser, skills, r
     setBusy(true);
     await onSwipe(top, liked);
     setBusy(false);
+  }
+
+  async function swipeBack(card, liked) {
+    setBusy(true);
+    await onSwipe(card, liked);
+    setBusy(false);
+    if (liked) setTab("deck"); // where the match screen shows
   }
 
   async function undo() {
@@ -82,7 +93,7 @@ function SwipePage({ swipeState, matchedCard, undoLocked, currentUser, skills, r
                 card={top}
                 skills={skills}
                 direction={direction}
-                disabled={busy}
+                disabled={!deckActive}
                 onSwipe={swipe}
                 onOpenProfile={onOpenProfile}
                 onReport={onReport}
@@ -103,16 +114,24 @@ function SwipePage({ swipeState, matchedCard, undoLocked, currentUser, skills, r
           )}
         </div>
 
+        {limitReached && top && (
+          <UpgradePrompt
+            title="That's all your swipes for today"
+            text={`Free members get ${plan.limits.swipes} a day, starting again at midnight UTC. Premium has no limit.`}
+            onUpgrade={onUpgrade}
+          />
+        )}
+
         <div className="deck__controls">
           <button
             type="button"
             className="deck__button deck__button--small"
-            onClick={undo}
-            disabled={undoLocked || !canUndo || busy}
-            aria-label={undoLocked ? "Undo last swipe (Premium)" : "Undo last swipe"}
-            title={undoLocked ? "Undo last swipe (Premium)" : "Undo last swipe"}
+            onClick={premium ? undo : onUpgrade}
+            disabled={premium && (!canUndo || busy)}
+            aria-label={premium ? "Undo last swipe" : "Undo last swipe (Premium)"}
+            title={premium ? "Undo last swipe" : "Undo last swipe (Premium)"}
           >
-            {undoLocked ? <Lock aria-hidden="true" /> : <Undo2 aria-hidden="true" />}
+            {!premium ? <Lock aria-hidden="true" /> : <Undo2 aria-hidden="true" />}
           </button>
           <button
             type="button"
@@ -133,7 +152,7 @@ function SwipePage({ swipeState, matchedCard, undoLocked, currentUser, skills, r
             <Check aria-hidden="true" />
           </button>
         </div>
-        <p className="deck__hint field__hint">Swipe right to like, left to pass. Arrow keys work too.</p>
+        <p className="deck__hint field__hint">Swipe right to like, left to pass. Arrow keys work too.{!premium && ` ${swipesLeft} of ${plan.limits.swipes} swipes left today.`}</p>
       </>
     );
   }
@@ -181,7 +200,7 @@ function SwipePage({ swipeState, matchedCard, undoLocked, currentUser, skills, r
     <MotionConfig reducedMotion="user">
       <main className="page">
         <div className="wrap swipe-page stack">
-          <PageHeader title="Swipe" description="People whose skills fit yours, one at a time. Nobody knows you liked them unless they like you too." />
+          <PageHeader title="Swipe" description="People whose skills fit yours, one at a time. If you like each other, it's a match." />
 
           <div className="card card--flush">
             <Tabs
@@ -191,13 +210,26 @@ function SwipePage({ swipeState, matchedCard, undoLocked, currentUser, skills, r
               tabs={[
                 { id: "deck", label: "Deck" },
                 { id: "mutual", label: "Mutual likes", count: status === "ready" ? mutualLikes.length : undefined },
+                { id: "likes", label: "Likes you", locked: !premium, count: premium && status === "ready" ? likes.length : undefined },
               ]}
             />
+            {tab === "likes" && premium && status === "ready" && (
+              <div role="tabpanel" aria-labelledby="tab-likes">
+                <LikesList cards={likes} skills={skills} disabled={busy} onSwipe={swipeBack} onOpenProfile={onOpenProfile} />
+              </div>
+            )}
             {tab === "mutual" && status === "ready" && (
               <div role="tabpanel" aria-labelledby="tab-mutual">{renderMutualLikes()}</div>
             )}
           </div>
 
+          {tab === "likes" && !premium && (
+            <UpgradePrompt
+              title="See who liked you with Premium"
+              text="Skip the guessing: see everyone who swiped right on you and like them back."
+              onUpgrade={onUpgrade}
+            />
+          )}
           {status === "loading" && <p className="empty" role="status">Loading…</p>}
           {status === "error" && (
             <div className="card empty-state" role="alert">

@@ -11,6 +11,8 @@ const LABELS = {
   dismissed: "Dismissed",
   banned: "Banned",
   admin: "Admin",
+  premium: "Premium",
+  free: "Free",
 };
 
 function StatusBadge({ status }) {

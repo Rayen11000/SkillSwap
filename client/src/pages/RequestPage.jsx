@@ -10,7 +10,7 @@ import { validateRequest } from "../utils/exchangeUtils.js";
 // Feature 3: compose an exchange request to one partner. Only skills that line up can be picked.
 // type "swap": pick what you teach and what you learn. type "practice": pick one skill you're both learning.
 // practiceSkills: [{ skillId, language, myLevel, theirLevel }] shared with this partner.
-function RequestPage({ currentUser, partner, type, practiceSkills, skills, reviews, onSend, onCancel }) {
+function RequestPage({ currentUser, partner, type, plan, practiceSkills, skills, reviews, onSend, onUpgrade, onCancel }) {
   const { theyTeachMe, iTeachThem } = calculateMatchScore(currentUser, partner);
   const isPractice = type === "practice";
   // In a practice both sides are the same skill.
@@ -28,7 +28,8 @@ function RequestPage({ currentUser, partner, type, practiceSkills, skills, revie
   const rating = getAverageRating(reviews, partner.id);
   const toOptions = (ids) => getSkillsByIds(skills, ids).map((s) => ({ value: s.id, label: s.name }));
   const skillName = (id) => (skills.find((s) => s.id === id) || {}).name;
-  const canSend = offerIds.length > 0 && wantIds.length > 0;
+  const requestsLeft = isPractice ? null : plan.requestsLeft; // null: no limit
+  const canSend = requestsLeft !== 0 && offerIds.length > 0 && wantIds.length > 0;
 
   // Step 1: validate, then show the confirmation summary. Step 2: confirm sends the request.
   function handleSubmit(event) {
@@ -63,7 +64,16 @@ function RequestPage({ currentUser, partner, type, practiceSkills, skills, revie
             </div>
           </div>
 
-          {!canSend ? (
+          {requestsLeft === 0 ? (
+            <div className="confirm">
+              <p className="confirm__lead">You've sent your {plan.limits.requests} swap requests for today. Premium has no limit.</p>
+              <div className="btn-row">
+                <button type="button" className="btn btn--primary" onClick={onUpgrade}>
+                  See Premium
+                </button>
+              </div>
+            </div>
+          ) : !canSend ? (
             <p className="empty">
               {isPractice
                 ? `You and ${firstName} aren't learning the same skill in the same language at a similar level right now.`
@@ -127,6 +137,10 @@ function RequestPage({ currentUser, partner, type, practiceSkills, skills, revie
                 )}
               </div>
             </>
+          )}
+
+          {canSend && requestsLeft !== null && (
+            <p className="field__hint">{requestsLeft} of {plan.limits.requests} swap requests left today.</p>
           )}
 
           <div className="form__actions">

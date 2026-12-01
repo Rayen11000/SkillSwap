@@ -1,18 +1,5 @@
-// Pure matching logic. No React, no data imports — ready to move to the backend
-// (e.g. GET /api/users/:id/matches).
+// Pure matching helpers. The list of matches comes from the server (GET /api/matches, server/src/matching.js).
 import { getAverageRating, getSkillEntry } from "./userUtils.js";
-
-const LEVEL_ORDER = ["beginner", "intermediate", "advanced"];
-
-// How well one taught skill suits its learner: +1 for the same session language, +1 when the
-// teacher's level is at least the learner's. Only used for ranking, never to exclude anyone.
-function getFit(teacher, learner, skillId) {
-  const taught = getSkillEntry(teacher.skillsToTeach, skillId);
-  const wanted = getSkillEntry(learner.skillsToLearn, skillId);
-  const sameLanguage = taught.language === wanted.language ? 1 : 0;
-  const levelWorks = LEVEL_ORDER.indexOf(taught.level) >= LEVEL_ORDER.indexOf(wanted.level) ? 1 : 0;
-  return sameLanguage + levelWorks;
-}
 
 // Ids of the skills `teacher` teaches that `learner` wants to learn.
 function getTaughtIds(teacher, learner) {
@@ -22,7 +9,7 @@ function getTaughtIds(teacher, learner) {
 // How well two users complement each other.
 // theyTeachMe: ids of skills `other` teaches that `me` wants to learn.
 // iTeachThem:  ids of skills `me` teaches that `other` wants to learn.
-// A match must work in both directions; otherwise score and fit are 0.
+// A match must work in both directions; otherwise score is 0.
 export function calculateMatchScore(me, other) {
   const theyTeachMe = getTaughtIds(other, me);
   const iTeachThem = getTaughtIds(me, other);
@@ -32,29 +19,12 @@ export function calculateMatchScore(me, other) {
     iTeachThem,
     isMutual,
     score: isMutual ? theyTeachMe.length + iTeachThem.length : 0,
-    fit: isMutual
-      ? theyTeachMe.reduce((sum, id) => sum + getFit(other, me, id), 0) +
-        iTeachThem.reduce((sum, id) => sum + getFit(me, other, id), 0)
-      : 0,
   };
 }
 
-// All mutual matches for `meId`, best first: score, then fit (language and level), then rating, then name.
-// Returns [{ user, theyTeachMe, iTeachThem, score, fit, rating }]
-export function getMatchesForUser(users, reviews, meId) {
-  const me = users.find((user) => user.id === meId);
-  if (!me) return [];
-  return users
-    .filter((user) => user.id !== meId)
-    .map((user) => ({ user, ...calculateMatchScore(me, user), rating: getAverageRating(reviews, user.id) }))
-    .filter((match) => match.isMutual)
-    .sort(
-      (a, b) =>
-        b.score - a.score ||
-        b.fit - a.fit ||
-        (b.rating.average || 0) - (a.rating.average || 0) ||
-        a.user.name.localeCompare(b.user.name)
-    );
+// Match cards from the API with today's rating (reviews may have changed since they were loaded).
+export function withCurrentRatings(cards, reviews) {
+  return cards.map((card) => ({ ...card, rating: getAverageRating(reviews, card.user.id) }));
 }
 
 // Keeps matches where at least one overlapping skill is in `category`. "all" keeps everything.

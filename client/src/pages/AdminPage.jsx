@@ -44,6 +44,7 @@ function AdminPage({ adminApi, reasons, onNotice }) {
 
   const tiles = stats && [
     { label: "Users", value: stats.users },
+    { label: "Premium", value: stats.premiumUsers },
     { label: "Banned", value: stats.bannedUsers },
     { label: "Sessions", value: stats.sessions },
     { label: "Sessions done", value: stats.completedSessions },

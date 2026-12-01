@@ -11,6 +11,8 @@ import { HttpError, badRequest } from "../errors.js";
 import { checkAdminNote } from "../validation.js";
 import { REPORT_STATUSES } from "../constants.js";
 import { deleteAvatar } from "../storage.js";
+import { DAY, PREMIUM_DAYS, isPremium } from "../plans.js";
+import { cancelSubscriptionNow } from "../billing.js";
 
 const router = Router();
 const PAGE_SIZE = 20;
@@ -36,14 +38,15 @@ async function paginate(req, Model, filter, sort) {
 
 // GET /api/admin/stats
 router.get("/stats", async (req, res) => {
-  const [users, bannedUsers, sessions, completedSessions, openReports] = await Promise.all([
+  const [users, premiumUsers, bannedUsers, sessions, completedSessions, openReports] = await Promise.all([
     User.countDocuments({ role: { $ne: "admin" } }),
+    User.countDocuments({ plan: "premium", premiumUntil: { $gt: new Date() } }),
     User.countDocuments({ banned: true }),
     Session.countDocuments(),
     Session.countDocuments({ status: "completed" }),
     Report.countDocuments({ status: "open" }),
   ]);
-  res.json({ users, bannedUsers, sessions, completedSessions, openReports });
+  res.json({ users, premiumUsers, bannedUsers, sessions, completedSessions, openReports });
 });
 
 // GET /api/admin/users?search=&page= -> name or email contains the text
@@ -60,6 +63,8 @@ router.get("/users", async (req, res) => {
       role: user.role,
       location: user.location,
       joinedAt: user.joinedAt,
+      premium: isPremium(user),
+      premiumUntil: isPremium(user) ? user.premiumUntil : null,
     })),
   });
 });
@@ -88,6 +93,31 @@ router.patch("/users/:id", async (req, res) => {
   if (banned) await AuthSession.deleteMany({ userId: user._id });
   await log(req, banned ? "user.ban" : "user.unban", user._id, reason.trim());
   res.json({ ...brief(user), banned });
+});
+
+// PATCH /api/admin/users/:id/plan { premium } -> grant 30 days (added to what's left), or revoke at once
+router.patch("/users/:id/plan", async (req, res) => {
+  const { premium } = req.body;
+  if (typeof premium !== "boolean") throw badRequest("Premium must be true or false.");
+  const user = await findManagedUser(req);
+  if (premium) {
+    const start = isPremium(user) ? user.premiumUntil.getTime() : Date.now();
+    user.set({ plan: "premium", premiumUntil: new Date(start + PREMIUM_DAYS * DAY), planCancelled: false });
+  } else {
+    if (!isPremium(user)) throw new HttpError(409, "This user doesn't have Premium.");
+    // Stop the payments first: if that fails, nothing changes.
+    if (user.stripeSubscriptionId) await cancelSubscriptionNow(user.stripeSubscriptionId);
+    user.set({
+      plan: "free",
+      premiumUntil: null,
+      planCancelled: false,
+      stripeSubscriptionId: null,
+      stripeEventAt: Math.floor(Date.now() / 1000), // ignore older Stripe events
+    });
+  }
+  await user.save();
+  await log(req, premium ? "user.grant-premium" : "user.revoke-premium", user._id, premium ? `${PREMIUM_DAYS} days` : "");
+  res.json({ premium: isPremium(user), premiumUntil: user.premiumUntil });
 });
 
 // DELETE /api/admin/users/:id/photo -> removes their profile photo

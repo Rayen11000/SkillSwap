@@ -74,6 +74,13 @@ export function checkReport(draft) {
   return null;
 }
 
+export function checkMatchFilters({ language, level, location }) {
+  if (!isText(language) || (language && !LANGUAGES.includes(language))) return "Choose a language from the list.";
+  if (!isText(level) || (level && !LEVELS.includes(level))) return "Choose a level from the list.";
+  if (!isText(location) || location.length > 100) return "Keep the location under 100 characters.";
+  return null;
+}
+
 // Optional note on an admin action.
 export function checkAdminNote(note) {
   if (!isText(note)) return "The reason must be text.";

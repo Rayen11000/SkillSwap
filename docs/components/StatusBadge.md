@@ -24,3 +24,4 @@ Parents: `MatchCard`, `RequestRow`, `ProfilePage`. Children: none.
 - Status values match `data.js` so API values can pass straight through.
 - Also labels practices: `status="practice"`.
 - Also report statuses, `banned` and `admin`.
+- Also `premium` and `free`.
