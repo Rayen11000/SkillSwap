@@ -30,3 +30,4 @@ Parents: `MatchesPage`, `HomePage`. Children: `Avatar`, `RatingStars`, `StatusBa
 - Passes the partner user to SwapSkills. Ranking uses score, then fit (language and level), then rating.
 - `onReport(user)` opens the report page (flag button).
 - Shows a Premium badge when `user.premium`.
+- `badges` (ids) shows a BadgeList.

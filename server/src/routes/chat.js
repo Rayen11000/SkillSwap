@@ -4,6 +4,7 @@ import Message from "../models/Message.js";
 import Notification from "../models/Notification.js";
 import User from "../models/User.js";
 import { badRequest } from "../errors.js";
+import { requireVerified } from "../auth.js";
 import { checkMessage } from "../validation.js";
 import {
   addMessage,
@@ -67,7 +68,7 @@ router.get("/:userId/messages", async (req, res) => {
 });
 
 // POST /api/chat/:userId/messages { text } -> the message
-router.post("/:userId/messages", async (req, res) => {
+router.post("/:userId/messages", requireVerified, async (req, res) => {
   const { userId: partnerId } = req.params;
   const problem = checkMessage(req.body.text);
   if (problem) throw badRequest(problem);

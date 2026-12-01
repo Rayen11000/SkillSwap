@@ -51,12 +51,16 @@ export function checkSession(draft) {
   if (draft.date < getTodayISO()) return "Pick today or a later date.";
   if (!isText(draft.time) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(draft.time)) return "Pick a time.";
   if (draft.format !== "online" && draft.format !== "in-person") return "Choose online or in person.";
-  if (draft.format === "online" && !(isText(draft.link) && URL_PATTERN.test(draft.link.trim()))) {
-    return "Add a meeting link starting with http:// or https://.";
+  // An online session without a link gets a Jitsi Meet one.
+  const link = draft.link ?? "";
+  if (draft.format === "online" && (!isText(link) || (link.trim() && !URL_PATTERN.test(link.trim())))) {
+    return "Use a meeting link starting with http:// or https://, or leave it empty.";
   }
+  if (draft.format === "online" && link.length > 500) return "That link is too long.";
   if (draft.format === "in-person" && !(isText(draft.location) && draft.location.trim())) {
     return "Add where you'll meet.";
   }
+  if (draft.format === "in-person" && draft.location.length > 200) return "Keep the place under 200 characters.";
   return null;
 }
 
@@ -71,6 +75,19 @@ export function checkReport(draft) {
   if (!REPORT_REASONS.some((r) => r.value === draft.reason)) return "Choose a reason.";
   if (!isText(draft.description) || draft.description.trim().length < 10) return "Describe what happened in at least 10 characters.";
   if (draft.description.length > 1000) return "Keep your description under 1000 characters.";
+  return null;
+}
+
+// Optional reason for changing or cancelling a session.
+export function checkSessionReason(reason) {
+  if (!isText(reason)) return "The reason must be text.";
+  if (reason.length > 200) return "Keep the reason under 200 characters.";
+  return null;
+}
+
+export function checkSearch(q) {
+  if (!isText(q) || !q.trim()) return "Type a skill to search for.";
+  if (q.length > 50) return "Keep your search under 50 characters.";
   return null;
 }
 
@@ -100,6 +117,10 @@ export function checkSignup({ name, email, password }) {
   if (!isText(name) || !name.trim()) return "Add your name.";
   if (name.trim().length > 60) return "Keep your name under 60 characters.";
   if (!isText(email) || !EMAIL_PATTERN.test(email.trim())) return "Enter a valid email address.";
+  return checkPassword(password);
+}
+
+export function checkPassword(password) {
   if (!isText(password) || password.length < 8) return "Use at least 8 characters for your password.";
   if (password.length > 200) return "That password is too long.";
   return null;

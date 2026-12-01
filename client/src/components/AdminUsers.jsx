@@ -38,6 +38,7 @@ function AdminUsers({ adminApi, onAction }) {
                   <strong>{user.name}</strong>
                   {user.role === "admin" && <StatusBadge status="admin" />}
                   {user.premium && <StatusBadge status="premium" />}
+                  {!user.emailVerified && <StatusBadge status="unverified" />}
                   {user.banned && <StatusBadge status="banned" />}
                 </div>
                 <span className="muted admin-row__wrap">{user.email || "No email"}</span>

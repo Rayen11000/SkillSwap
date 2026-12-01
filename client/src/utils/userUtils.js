@@ -112,6 +112,19 @@ export function validateLogin(form) {
   return errors;
 }
 
+// Reads an email link: "#verify=..." or "#reset=..." -> { type, token }, or null.
+export function parseEmailLink(hash) {
+  const match = /^#(verify|reset)=([\w-]{20,100})$/.exec(hash);
+  return match ? { type: match[1], token: match[2] } : null;
+}
+
+// Returns a message for a new password, or null (same rules as server/src/validation.js checkPassword).
+export function validatePassword(password) {
+  if (password.length < 8) return "Use at least 8 characters.";
+  if (password.length > 200) return "That password is too long.";
+  return null;
+}
+
 // Returns { field: message } for the sign-up form (same rules as server/src/validation.js checkSignup).
 export function validateSignup(form) {
   const errors = {};

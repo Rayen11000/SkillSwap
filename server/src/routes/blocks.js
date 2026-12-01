@@ -4,6 +4,7 @@ import User from "../models/User.js";
 import { HttpError, badRequest, requireId } from "../errors.js";
 import { createId } from "../models/shared.js";
 import { dataChanged } from "../realtime.js";
+import { cancelUpcomingSessions } from "../cancelSessions.js";
 
 const router = Router();
 
@@ -30,11 +31,12 @@ router.post("/", async (req, res) => {
     { $setOnInsert: { _id: createId("b"), createdAt: new Date().toISOString() } },
     { upsert: true }
   );
+  await cancelUpcomingSessions(req.userId, user._id);
   dataChanged(user._id);
   res.status(201).json({ ok: true });
 });
 
-// DELETE /api/blocks/:userId -> unblock. Everything hidden by the block comes back.
+// DELETE /api/blocks/:userId -> unblock. Everything hidden by the block comes back (cancelled sessions stay cancelled).
 router.delete("/:userId", async (req, res) => {
   const { deletedCount } = await Block.deleteOne({ blockerId: req.userId, blockedId: req.params.userId });
   if (deletedCount > 0) dataChanged(req.params.userId);

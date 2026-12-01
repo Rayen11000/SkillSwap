@@ -42,6 +42,8 @@ const userSchema = new mongoose.Schema(
     location: { type: String, default: "" },
     // Only the seed creates admins; no route sets this.
     role: { type: String, enum: ["user", "admin"], default: "user", index: true },
+    // false: hasn't confirmed their email yet. Missing (accounts from before) counts as confirmed.
+    emailVerified: { type: Boolean },
     banned: { type: Boolean, default: false, index: true },
     // The plan. Only the server sets these (Stripe webhook, demo upgrade, admin). Premium counts while premiumUntil is ahead.
     plan: { type: String, enum: ["free", "premium"], default: "free" },

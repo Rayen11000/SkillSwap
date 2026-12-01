@@ -5,15 +5,17 @@ import StatusBadge from "./StatusBadge.jsx";
 import { splitDate } from "../utils/exchangeUtils.js";
 
 // One session in the list: date block, partner, skills, time, place or link, and its next action.
-// `children` is where SessionsPage puts the ReviewForm when it's open.
-function SessionCard({ session, partner, iTeach, iLearn, canComplete, myReview, isReviewing, onComplete, onStartReview, onOpenProfile, children }) {
+// `children` is where SessionsPage puts the ReviewForm or the edit form when it's open; `actions` goes under the details.
+function SessionCard({ session, partner, iTeach, iLearn, canComplete, myReview, isReviewing, onComplete, onStartReview, onOpenProfile, actions, children }) {
   const date = splitDate(session.date);
+  const isCancelled = session.status === "cancelled";
   const isPast = session.status === "completed";
+  const isOver = isPast || isCancelled;
 
   return (
     <li className="row session">
       <div className="session__main">
-        <div className={`date-block${isPast ? " date-block--past" : ""}`} aria-hidden="true">
+        <div className={`date-block${isOver ? " date-block--past" : ""}`} aria-hidden="true">
           <span className="date-block__month">{date.month}</span>
           <span className="date-block__day">{date.day}</span>
           <span className="date-block__weekday">{date.weekday}</span>
@@ -26,6 +28,7 @@ function SessionCard({ session, partner, iTeach, iLearn, canComplete, myReview, 
               {partner.name}
             </button>
             {session.type === "practice" && <StatusBadge status="practice" />}
+            {isCancelled && <StatusBadge status="cancelled" />}
           </div>
           <p className="session__swap">
             {session.type === "practice" ? (
@@ -46,7 +49,7 @@ function SessionCard({ session, partner, iTeach, iLearn, canComplete, myReview, 
             {session.format === "online" ? (
               <li>
                 <Video aria-hidden="true" />
-                {isPast ? (
+                {isOver ? (
                   "Online"
                 ) : (
                   <a href={session.link} target="_blank" rel="noreferrer">Join online</a>
@@ -59,6 +62,13 @@ function SessionCard({ session, partner, iTeach, iLearn, canComplete, myReview, 
               </li>
             )}
           </ul>
+          {isCancelled && session.cancelledBy && (
+            <p className="session__reason">
+              Cancelled by {session.cancelledBy === partner.id ? partner.name : "you"}.
+              {session.cancelReason && ` Reason: ${session.cancelReason}`}
+            </p>
+          )}
+          {actions}
         </div>
 
         <div className="session__actions">

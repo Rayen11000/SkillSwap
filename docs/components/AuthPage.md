@@ -35,3 +35,4 @@ Parent: `App`. Children: `Avatar`, `PhotoField`.
 - On success App replaces this page, so the component doesn't reset its own state.
 - Later: "Forgot password?" (needs an email service) and email verification.
 - `quickAdmin` shows a second Quick access button; `onQuickLogIn(as)` takes `"user"` or `"admin"`.
+- Mode `"forgot"` shows ForgotPasswordForm (`onForgot`).

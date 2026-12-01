@@ -2,7 +2,7 @@ import { useState } from "react";
 
 // A button that asks before acting. With `reasonLabel` it also asks for an optional reason.
 // onConfirm(reason) may return a promise; the buttons stay disabled until it settles.
-function ConfirmButton({ label, question, confirmLabel, reasonLabel, variant = "secondary", onConfirm }) {
+function ConfirmButton({ label, question, confirmLabel, reasonLabel, reasonMax = 300, variant = "secondary", onConfirm }) {
   const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -29,12 +29,12 @@ function ConfirmButton({ label, question, confirmLabel, reasonLabel, variant = "
       {reasonLabel && (
         <label className="field">
           <span className="field__label">{reasonLabel}</span>
-          <input className="input" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} />
+          <input className="input" value={reason} maxLength={reasonMax} onChange={(e) => setReason(e.target.value)} />
         </label>
       )}
       <div className="btn-row">
         <button type="button" className="btn btn--secondary" disabled={busy} onClick={() => setAsking(false)}>
-          Cancel
+          Back
         </button>
         <button type="button" className="btn btn--danger" disabled={busy} onClick={handleConfirm}>
           {busy ? "Please wait…" : confirmLabel}

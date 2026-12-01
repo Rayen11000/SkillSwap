@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { ArrowLeftRight, CalendarDays, Layers, MessageCircle, Shield, UserRound, Users } from "lucide-react";
 import NavBar from "./components/NavBar.jsx";
+import VerifyBanner from "./components/VerifyBanner.jsx";
 import Toast from "./components/Toast.jsx";
 import HomePage from "./pages/HomePage.jsx";
 import ProfilePage from "./pages/ProfilePage.jsx";
@@ -13,12 +14,13 @@ import ChatPage from "./pages/ChatPage.jsx";
 import ReportPage from "./pages/ReportPage.jsx";
 import SettingsPage from "./pages/SettingsPage.jsx";
 import PricingPage from "./pages/PricingPage.jsx";
+import ResetPasswordPage from "./pages/ResetPasswordPage.jsx";
 import AdminPage from "./pages/AdminPage.jsx";
 import AuthPage from "./pages/AuthPage.jsx";
 import * as api from "./api.js";
 import { closeSocket, connectSocket, setOpenChat } from "./socket.js";
 import { mergeMessages, getLastIncomingSeq } from "./utils/chatUtils.js";
-import { getUserById } from "./utils/userUtils.js";
+import { getUserById, parseEmailLink } from "./utils/userUtils.js";
 import { getRequestsForUser, getSessionsForUser, getReviewBy } from "./utils/exchangeUtils.js";
 
 const PAGE_TITLES = {
@@ -48,6 +50,9 @@ function App() {
   const [authOptions, setAuthOptions] = useState({ quickLogin: null, quickAdmin: null });
   const [reloadKey, setReloadKey] = useState(0);
   const [currentUserId, setCurrentUserId] = useState(null);
+  const [account, setAccount] = useState(null); // own account: email, emailVerified...
+  const [badges, setBadges] = useState({}); // { userId: badge ids }
+  const [resetToken, setResetToken] = useState(null); // from a reset link: shows ResetPasswordPage
   const [isAdmin, setIsAdmin] = useState(false); // only decides what is shown: the server checks every admin call
   const [skills, setSkills] = useState([]);
   const [skillCategories, setSkillCategories] = useState([]);
@@ -105,6 +110,27 @@ function App() {
       cancelled = true;
     };
   }, [reloadKey]);
+
+  // ---------- Email links ----------
+  // Links in our emails end with #verify=... or #reset=... The secret is taken out of the address bar at once.
+  useEffect(() => {
+    function handleLink() {
+      const link = parseEmailLink(window.location.hash);
+      if (!link) return;
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      if (link.type === "reset") return setResetToken(link.token);
+      api
+        .verifyEmail(link.token)
+        .then(() => {
+          setAccount((current) => current && { ...current, emailVerified: true });
+          showNotice("Your email is confirmed.");
+        })
+        .catch((error) => showNotice(error.message, "error"));
+    }
+    handleLink();
+    window.addEventListener("hashchange", handleLink); // a link opened in a tab that's already here
+    return () => window.removeEventListener("hashchange", handleLink);
+  }, []);
 
   // ---------- Live updates ----------
   // Connected while logged in. Handlers only use state setters and API calls, so they never work with old state.
@@ -235,6 +261,8 @@ function App() {
   }
 
   function applyData(data) {
+    setAccount(data.account);
+    setBadges(data.badges);
     setSkills(data.skills);
     setSkillCategories(data.categories);
     setSkillOptions(data.skillOptions);
@@ -256,6 +284,8 @@ function App() {
     setCurrentUserId(null);
     setViewedUserId(null);
     setIsAdmin(false);
+    setAccount(null);
+    setBadges({});
     setBlocks([]);
     setSwipeState(EMPTY_SWIPES);
     setMatchedCard(null);
@@ -299,7 +329,7 @@ function App() {
     }
     enterApp(account);
     if (photoProblem) showNotice(`Account created, but your photo wasn't added: ${photoProblem}`, "error");
-    else showNotice("Account created. Add your skills to start matching.");
+    else showNotice(account.emailVerified ? "Account created. Add your skills to start matching." : "Account created. We sent you an email to confirm your address.");
   }
 
   async function handleQuickLogIn(as) {
@@ -316,6 +346,24 @@ function App() {
       // Even if the server can't be reached, forget the user locally.
     }
     leaveApp("You've logged out.");
+  }
+
+  // POST /api/auth/reset. Every login of the account ends, this one included.
+  async function handleResetPassword(password) {
+    await api.resetPassword(resetToken, password);
+    closeSocket();
+    setResetToken(null);
+    leaveApp("Password saved. Log in with the new one.");
+  }
+
+  // POST /api/auth/resend
+  async function handleResendEmail() {
+    try {
+      await api.resendVerifyEmail();
+      showNotice("Email sent. Check your inbox and spam folder.");
+    } catch (error) {
+      showError(error);
+    }
   }
 
   // ---------- Navigation ----------
@@ -441,6 +489,30 @@ function App() {
       setSessions((all) => [...all, session]);
       setSchedulingRequestId(null);
       showNotice("Session scheduled");
+    } catch (error) {
+      showError(error);
+    }
+  }
+
+  // PUT /api/sessions/:id. Resolves to true when saved.
+  async function handleEditSession(sessionId, draft) {
+    try {
+      const updated = await api.updateSession(sessionId, draft);
+      setSessions((all) => all.map((s) => (s.id === updated.id ? updated : s)));
+      showNotice("Session changed");
+      return true;
+    } catch (error) {
+      showError(error);
+      return false;
+    }
+  }
+
+  // POST /api/sessions/:id/cancel
+  async function handleCancelSession(sessionId, reason) {
+    try {
+      const updated = await api.cancelSession(sessionId, reason);
+      setSessions((all) => all.map((s) => (s.id === updated.id ? updated : s)));
+      showNotice("Session cancelled");
     } catch (error) {
       showError(error);
     }
@@ -680,6 +752,19 @@ function App() {
     }
   }
 
+  // GET /api/search
+  async function handleSearch(params) {
+    try {
+      const data = await api.searchPeople(params);
+      rememberUsers(data.items.map((item) => item.user));
+      return data;
+    } catch (error) {
+      if (error.status === 401) leaveApp("Your session ended. Please log in again.");
+      if (error.code === "premium_required") refreshPlan();
+      throw error;
+    }
+  }
+
   // GET /api/matches with Premium filters
   async function handleFilterMatches(filters) {
     try {
@@ -765,6 +850,15 @@ function App() {
 
   const toast = <Toast notice={notice} onDismiss={() => setNotice(null)} />;
 
+  if (resetToken) {
+    return (
+      <>
+        <ResetPasswordPage onReset={handleResetPassword} onCancel={() => setResetToken(null)} />
+        {toast}
+      </>
+    );
+  }
+
   if (phase === "guest") {
     return (
       <>
@@ -774,6 +868,7 @@ function App() {
           onLogIn={handleLogIn}
           onSignUp={handleSignUp}
           onQuickLogIn={handleQuickLogIn}
+          onForgot={api.forgotPassword}
         />
         {toast}
       </>
@@ -834,11 +929,13 @@ function App() {
         onNavigate={goTo}
         onLogOut={handleLogOut}
       />
+      {account && !account.emailVerified && <VerifyBanner email={account.email} onResend={handleResendEmail} />}
 
       {activePage === "home" && (
         <HomePage
           users={users}
           skills={skills}
+          badges={badges}
           matches={matches}
           reviews={reviews}
           requests={requests}
@@ -856,6 +953,7 @@ function App() {
           currentUser={currentUser}
           users={users}
           skills={skills}
+          badges={badges}
           categories={skillCategories}
           skillOptions={skillOptions}
           practicePartners={practicePartners}
@@ -883,6 +981,7 @@ function App() {
           onUpgrade={() => goTo("pricing")}
           currentUser={currentUser}
           skills={skills}
+          badges={badges}
           requests={requests}
           onLoad={handleLoadSwipes}
           onSwipe={handleSwipe}
@@ -903,6 +1002,8 @@ function App() {
           users={users}
           currentUserId={currentUserId}
           skills={skills}
+          badges={badges}
+          onSearch={handleSearch}
           categories={skillCategories}
           skillOptions={skillOptions}
           matches={matches}
@@ -1015,6 +1116,8 @@ function App() {
           onStartScheduling={startScheduling}
           onCancelScheduling={() => setSchedulingRequestId(null)}
           onSchedule={handleScheduleSession}
+          onEditSession={handleEditSession}
+          onCancelSession={handleCancelSession}
           onComplete={handleCompleteSession}
           onSubmitReview={handleSubmitReview}
           onOpenProfile={openProfile}

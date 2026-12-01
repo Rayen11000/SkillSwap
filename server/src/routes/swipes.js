@@ -7,7 +7,7 @@ import { getSwapMatch } from "../matching.js";
 import { getHiddenUserIds } from "../visibility.js";
 import { isMutualLike } from "../swiping.js";
 import { buildCards, getRatings, mayMatch } from "../cards.js";
-import { requirePremium } from "../auth.js";
+import { requirePremium, requireVerified } from "../auth.js";
 import { consume, getUsed } from "../usage.js";
 import { FREE_LIMITS } from "../plans.js";
 import { notify } from "../notify.js";
@@ -90,7 +90,7 @@ router.get("/matches", async (req, res) => {
 
 // POST /api/swipes { userId, liked } -> { matched, canUndo, swipesLeft (null: no limit) }
 // Free users have a daily limit. Only for someone who could be in your deck right now, and only once per person.
-router.post("/", async (req, res) => {
+router.post("/", requireVerified, async (req, res) => {
   const { userId, liked } = req.body;
   requireId(userId);
   if (typeof liked !== "boolean") throw badRequest("Liked must be true or false.");

@@ -1,7 +1,13 @@
 import { Router } from "express";
 import User from "../models/User.js";
 import { HttpError, badRequest } from "../errors.js";
-import { checkSignup } from "../validation.js";
+import AuthSession from "../models/AuthSession.js";
+import EmailToken from "../models/EmailToken.js";
+import { checkPassword, checkSignup } from "../validation.js";
+import { createEmailToken, useEmailToken } from "../emailTokens.js";
+import { canSendLinks, sendResetEmail, sendVerifyEmail } from "../mail.js";
+import { createLimiter } from "../rateLimit.js";
+import { dataChanged, disconnectUser } from "../realtime.js";
 import {
   hashPassword,
   verifyPassword,
@@ -9,6 +15,8 @@ import {
   startSession,
   endSession,
   getSessionUser,
+  isVerified,
+  requireAuth,
   checkLoginAllowed,
   recordLoginFailure,
   clearLoginFailures,
@@ -16,10 +24,23 @@ import {
 
 const router = Router();
 
+const HOUR = 60 * 60 * 1000;
+const allowSignup = createLimiter(30, HOUR); // per address (IP): signing up sends an email
+const allowVerifyMail = createLimiter(5, HOUR); // per user
+const allowForgotFromIp = createLimiter(20, HOUR);
+const allowResetMail = createLimiter(3, HOUR); // per email address
+
+// Sends in the background: a slow or failing mail server never holds up (or breaks) the request.
+function inBackground(task) {
+  task().catch((error) => console.error("Email:", error.code || error.message));
+}
+
+const mailVerifyLink = (user) => inBackground(async () => sendVerifyEmail(user, await createEmailToken(user._id, "verify")));
+
 const SUSPENDED = "This account has been suspended.";
 
-// The logged-in user's own account: the public profile plus their email and role.
-const accountJson = (user) => ({ ...user.toJSON(), email: user.email, role: user.role });
+// The logged-in user's own account: the public profile plus their email, whether it's confirmed, and role.
+const accountJson = (user) => ({ ...user.toJSON(), email: user.email, emailVerified: isVerified(user), role: user.role });
 
 // Quick access is a development shortcut: it only exists when QUICK_LOGIN_USER_ID is set in .env.
 async function getQuickLoginUser() {
@@ -57,6 +78,7 @@ router.post("/signup", async (req, res) => {
   const { name, email, password } = req.body;
   const problem = checkSignup({ name, email, password });
   if (problem) throw badRequest(problem);
+  if (!allowSignup(req.ip)) throw new HttpError(429, "Too many new accounts from here. Try again later.");
 
   const normalizedEmail = email.trim().toLowerCase();
   if (await User.exists({ email: normalizedEmail })) {
@@ -67,7 +89,9 @@ router.post("/signup", async (req, res) => {
     email: normalizedEmail,
     passwordHash: await hashPassword(password),
     joinedAt: new Date().toISOString().slice(0, 10),
+    emailVerified: !canSendLinks(),
   });
+  if (user.emailVerified === false) mailVerifyLink(user);
   await startSession(res, user._id);
   res.status(201).json({ user: accountJson(user) });
 });
@@ -107,6 +131,56 @@ router.post("/quick", async (req, res) => {
   if (user.banned) throw new HttpError(403, SUSPENDED);
   await startSession(res, user._id);
   res.json({ user: accountJson(user) });
+});
+
+// POST /api/auth/verify { token } -> confirms the email address. Works without being logged in.
+router.post("/verify", async (req, res) => {
+  const userId = await useEmailToken(req.body.token, "verify");
+  if (!userId) throw badRequest("This link doesn't work any more. Log in and send a new one.");
+  await User.updateOne({ _id: userId }, { emailVerified: true });
+  dataChanged(userId);
+  res.json({ ok: true });
+});
+
+// POST /api/auth/resend -> sends the confirmation link again
+router.post("/resend", requireAuth, async (req, res) => {
+  const user = await User.findById(req.userId);
+  if (!user || isVerified(user)) throw new HttpError(409, "Your email is already confirmed.");
+  if (!allowVerifyMail(user._id)) throw new HttpError(429, "We've sent several emails already. Check your inbox and spam folder, or try again in an hour.");
+  mailVerifyLink(user);
+  res.json({ ok: true });
+});
+
+// POST /api/auth/forgot { email } -> sends a reset link. The answer, and how long it takes, are the same
+// whether or not the account exists.
+router.post("/forgot", async (req, res) => {
+  const { email } = req.body;
+  if (typeof email !== "string" || !email.trim() || email.length > 200) throw badRequest("Enter your email.");
+  if (!canSendLinks()) throw new HttpError(503, "Password reset isn't available on this site.");
+  if (!allowForgotFromIp(req.ip)) throw new HttpError(429, "Too many tries. Wait a while and try again.");
+  const normalizedEmail = email.trim().toLowerCase();
+  inBackground(async () => {
+    if (!allowResetMail(normalizedEmail)) return;
+    const user = await User.findOne({ email: normalizedEmail });
+    if (!user || user.banned) return;
+    await sendResetEmail(user, await createEmailToken(user._id, "reset"));
+  });
+  res.json({ ok: true });
+});
+
+// POST /api/auth/reset { token, password } -> new password; every login of the account ends
+router.post("/reset", async (req, res) => {
+  const { token, password } = req.body;
+  const problem = checkPassword(password); // before using the link up
+  if (problem) throw badRequest(problem);
+  const userId = await useEmailToken(token, "reset");
+  const user = userId ? await User.findById(userId) : null;
+  if (!user || user.banned) throw badRequest("This link doesn't work any more. Ask for a new one.");
+  // Having received the link also proves the address.
+  await User.updateOne({ _id: userId }, { passwordHash: await hashPassword(password), emailVerified: true });
+  await Promise.all([AuthSession.deleteMany({ userId }), EmailToken.deleteMany({ userId })]);
+  disconnectUser(userId);
+  res.json({ ok: true });
 });
 
 // POST /api/auth/logout

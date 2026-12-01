@@ -8,6 +8,8 @@ import { emitToUser } from "./realtime.js";
 // "2026-12-12" -> "12 Dec"
 const day = (isoDate) => new Date(`${isoDate}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
+const why = ({ reason }) => (reason ? ` Reason: ${reason}` : "");
+
 // Text and target page for each type. name: the other person; d: details given to notify().
 const TYPES = {
   match: { page: "swipe", text: (name) => `You and ${name} liked each other. It's a match!` },
@@ -15,9 +17,10 @@ const TYPES = {
   request_accepted: { page: "requests", text: (name, d) => `${name} accepted your ${d.type} request.` },
   request_declined: { page: "requests", text: (name, d) => `${name} declined your ${d.type} request.` },
   session_scheduled: { page: "sessions", text: (name, d) => `${name} scheduled a session with you: ${day(d.date)} at ${d.time}.` },
-  // Sent from Phase 7, when sessions can be edited and cancelled.
-  session_edited: { page: "sessions", text: (name, d) => `${name} changed your session: ${day(d.date)} at ${d.time}.` },
-  session_cancelled: { page: "sessions", text: (name, d) => `${name} cancelled your session on ${day(d.date)}.` },
+  session_edited: { page: "sessions", text: (name, d) => `${name} changed your session: ${day(d.date)} at ${d.time}.${why(d)}` },
+  session_cancelled: { page: "sessions", text: (name, d) => `${name} cancelled your session on ${day(d.date)}.${why(d)}` },
+  // After a block or ban: names nobody.
+  session_ended: { page: "sessions", text: (name, d) => `Your session on ${day(d.date)} was cancelled.` },
   session_reminder: { page: "sessions", text: (name, d) => `Your session with ${name} is tomorrow at ${d.time}.` },
   review: { page: "profile", text: (name) => `${name} left you a review.` },
   message: { page: "chat", text: (name) => `New message from ${name}.` },

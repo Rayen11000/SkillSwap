@@ -15,7 +15,7 @@ import { formatDate } from "../utils/userUtils.js";
 // Swipe deck: right (like) or left (pass) on people whose swap works both ways, and the list of mutual likes.
 // swipeState: { status: "loading" | "ready" | "error", error, cards, hasMore, canUndo, mutualLikes, likes }
 // matchedCard: the person just matched with, or null. plan: free users have a daily limit, and undo and likes are locked.
-function SwipePage({ swipeState, matchedCard, plan, currentUser, skills, requests, onLoad, onSwipe, onUndo, onCloseMatch, onRequest, onOpenChat, onUpgrade, onOpenProfile, onReport }) {
+function SwipePage({ swipeState, matchedCard, plan, currentUser, skills, badges, requests, onLoad, onSwipe, onUndo, onCloseMatch, onRequest, onOpenChat, onUpgrade, onOpenProfile, onReport }) {
   const [tab, setTab] = useState("deck");
   const [direction, setDirection] = useState("right");
   const [busy, setBusy] = useState(false);
@@ -93,6 +93,7 @@ function SwipePage({ swipeState, matchedCard, plan, currentUser, skills, request
                 key={top.user.id}
                 card={top}
                 skills={skills}
+                badges={badges[top.user.id]}
                 direction={direction}
                 disabled={!deckActive}
                 onSwipe={swipe}

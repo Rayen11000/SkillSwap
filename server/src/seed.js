@@ -17,6 +17,7 @@ import AdminLog from "./models/AdminLog.js";
 import Swipe from "./models/Swipe.js";
 import DailyUsage from "./models/DailyUsage.js";
 import StripeEvent from "./models/StripeEvent.js";
+import EmailToken from "./models/EmailToken.js";
 import Conversation from "./models/Conversation.js";
 import Message from "./models/Message.js";
 import Notification from "./models/Notification.js";
@@ -72,6 +73,7 @@ const collections = [
   [Notification, withMongoId(notifications)],
   [DailyUsage, []],
   [StripeEvent, []],
+  [EmailToken, []],
   [AuthSession, []],
 ];
 

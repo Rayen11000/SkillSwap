@@ -4,6 +4,8 @@ import ChoiceChips from "../components/ChoiceChips.jsx";
 import MatchCard from "../components/MatchCard.jsx";
 import PracticeCard from "../components/PracticeCard.jsx";
 import MatchFilters from "../components/MatchFilters.jsx";
+import SearchBox from "../components/SearchBox.jsx";
+import SearchResults from "../components/SearchResults.jsx";
 import UpgradePrompt from "../components/UpgradePrompt.jsx";
 import Tabs from "../components/Tabs.jsx";
 import {
@@ -19,7 +21,8 @@ const NO_FILTERS = { language: "", level: "", location: "" };
 // Feature 2, in two tabs. Swap partners: skills that complement yours, best match first.
 // Practice partners (Premium): people learning the same skill in the same language.
 // onFilter(filters) resolves to the filtered cards (Premium, checked by the server).
-function MatchesPage({ users, currentUserId, skills, categories, skillOptions, matches, premium, practicePartners, reviews, requests, tab, onTabChange, onFilter, onUpgrade, onOpenProfile, onRequest, onReport }) {
+// Searching a skill shows everyone who teaches it instead: onSearch(params) resolves to { items, more }.
+function MatchesPage({ users, currentUserId, skills, badges, categories, skillOptions, matches, premium, practicePartners, reviews, requests, tab, onTabChange, onFilter, onSearch, onUpgrade, onOpenProfile, onRequest, onReport }) {
   const [category, setCategory] = useState("all");
 
   const [filters, setFilters] = useState(NO_FILTERS);
@@ -51,11 +54,41 @@ function MatchesPage({ users, currentUserId, skills, categories, skillOptions, m
     };
   }, [hasFilters, filters.language, filters.level, filters.location, matches, retry]);
 
-  const isPractice = tab === "practice";
+  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState({ status: "idle", items: [], more: false, error: "" });
+  const searching = query.trim() !== "";
+
+  // Search shortly after typing stops, together with the Premium filters.
+  useEffect(() => {
+    if (!searching) {
+      setSearch({ status: "idle", items: [], more: false, error: "" });
+      return;
+    }
+    let cancelled = false;
+    setSearch((state) => ({ ...state, status: state.status === "ready" ? "ready" : "loading" }));
+    const timer = setTimeout(() => {
+      onSearch({ q: query.trim(), ...(premium ? { ...filters, location: filters.location.trim() } : {}) })
+        .then((data) => {
+          if (!cancelled) setSearch({ status: "ready", error: "", ...data });
+        })
+        .catch((error) => {
+          if (!cancelled) setSearch({ status: "error", items: [], more: false, error: error.message });
+        });
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query, premium, filters.language, filters.level, filters.location, retry]);
+
+  const isPractice = tab === "practice" && !searching;
   const practiceLocked = isPractice && !premium;
   const allMatches = withCurrentRatings(hasFilters ? filtered.cards : matches, reviews);
   const allPractice = joinPracticePartners(practicePartners, users, reviews);
+  const inCategory = (skillId, c) => c === "all" || skills.some((s) => s.id === skillId && s.category === c);
+  const searchItems = withCurrentRatings(search.items, reviews);
   const filterBy = (c) =>
+    searching ? searchItems.filter((item) => item.skillIds.some((id) => inCategory(id, c))) :
     isPractice ? filterPracticeByCategory(allPractice, skills, c) : filterMatchesByCategory(allMatches, skills, c);
 
   const usedCategories = categories.filter((c) => filterBy(c).length > 0);
@@ -79,12 +112,17 @@ function MatchesPage({ users, currentUserId, skills, categories, skillOptions, m
         <PageHeader
           title="Your matches"
           description={
-            isPractice
+            searching
+              ? "Everyone who teaches that skill. You can request a swap where it works both ways."
+              : isPractice
               ? "People learning the same skill as you, in the same language and at a similar level. Nobody teaches: you practise together."
               : `${matches.length} people can teach you something you want to learn and want to learn something you teach. Best fit first.`
           }
         />
 
+        <SearchBox value={query} onChange={setQuery} />
+
+        {!searching && (
         <div className="card card--flush">
           <Tabs
             label="Kind of partner"
@@ -96,6 +134,7 @@ function MatchesPage({ users, currentUserId, skills, categories, skillOptions, m
             ]}
           />
         </div>
+        )}
 
         <div className="stack" role="tabpanel" aria-labelledby={`tab-${tab}`}>
           {!isPractice && (
@@ -120,7 +159,34 @@ function MatchesPage({ users, currentUserId, skills, categories, skillOptions, m
             />
           )}
 
-          {practiceLocked ? (
+          {searching ? (
+            search.status === "error" ? (
+              <div className="card empty-state" role="alert">
+                <p className="empty">{search.error}</p>
+                <button type="button" className="btn btn--secondary" onClick={() => setRetry(retry + 1)}>
+                  Try again
+                </button>
+              </div>
+            ) : search.status !== "ready" ? (
+              <p className="empty" role="status">Searching…</p>
+            ) : list.length === 0 ? (
+              <div className="card empty-state">
+                <h2>Nobody found</h2>
+                <p className="muted">Try part of the skill's name, or remove a filter.</p>
+              </div>
+            ) : (
+              <SearchResults
+                items={list}
+                more={search.more}
+                skills={skills}
+                badges={badges}
+                requests={requests}
+                currentUserId={currentUserId}
+                onOpenProfile={onOpenProfile}
+                onRequest={onRequest}
+              />
+            )
+          ) : practiceLocked ? (
             <UpgradePrompt
               title="Practice partners are part of Premium"
               text="Find people learning the same skill as you and practise together. You can still accept practice requests for free."
@@ -154,6 +220,7 @@ function MatchesPage({ users, currentUserId, skills, categories, skillOptions, m
                     key={item.user.id}
                     partner={item}
                     skills={skills}
+                    badges={badges[item.user.id]}
                     requestStatus={statusWith(item.user.id)}
                     onOpenProfile={onOpenProfile}
                     onRequest={onRequest}
@@ -164,6 +231,7 @@ function MatchesPage({ users, currentUserId, skills, categories, skillOptions, m
                     key={item.user.id}
                     match={item}
                     skills={skills}
+                    badges={badges[item.user.id]}
                     requestStatus={statusWith(item.user.id)}
                     onOpenProfile={onOpenProfile}
                     onRequest={onRequest}

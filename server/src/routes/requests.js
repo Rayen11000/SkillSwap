@@ -7,7 +7,7 @@ import { getPracticeSkills } from "../matching.js";
 import { REQUEST_TYPES } from "../constants.js";
 import { getHiddenUserIds, requireVisible } from "../visibility.js";
 import { isMutualLike } from "../swiping.js";
-import { premiumRequired } from "../auth.js";
+import { premiumRequired, requireVerified } from "../auth.js";
 import { consume } from "../usage.js";
 import { notify } from "../notify.js";
 import { dataChanged } from "../realtime.js";
@@ -46,7 +46,7 @@ function checkRequestSkills(type, me, partner, skillOffered, skillWanted) {
 // Practice requests are Premium to send (anyone can accept). Free users send 3 swap requests a day.
 // source "swipe": sent from the swipe flow, which needs both people to have liked each other.
 // type: "swap" (default) or "practice" (skillOffered and skillWanted are the same skill)
-router.post("/", async (req, res) => {
+router.post("/", requireVerified, async (req, res) => {
   const { toUserId, type = "swap", skillOffered, skillWanted, message, source } = req.body;
   if (!REQUEST_TYPES.includes(type)) throw badRequest("Type must be swap or practice.");
   if (type === "practice" && !req.isPremium) throw premiumRequired("Practice sessions are part of Premium.");

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import Avatar from "../components/Avatar.jsx";
+import ForgotPasswordForm from "../components/ForgotPasswordForm.jsx";
 import PhotoField from "../components/PhotoField.jsx";
 import { validateLogin, validateSignup } from "../utils/userUtils.js";
 
@@ -8,8 +9,8 @@ const EMPTY_FORM = { name: "", email: "", password: "" };
 
 // Shown when nobody is logged in: log in, create an account, or (in development) quick access
 // to the demo account and the demo admin. The handlers return promises; a rejected one shows its message on the form.
-function AuthPage({ quickLogin, quickAdmin, onLogIn, onSignUp, onQuickLogIn }) {
-  const [mode, setMode] = useState("login"); // "login" | "signup"
+function AuthPage({ quickLogin, quickAdmin, onLogIn, onSignUp, onQuickLogIn, onForgot }) {
+  const [mode, setMode] = useState("login"); // "login" | "signup" | "forgot"
   const [form, setForm] = useState(EMPTY_FORM);
   const [photoFile, setPhotoFile] = useState(null);
   const [errors, setErrors] = useState({});
@@ -18,6 +19,7 @@ function AuthPage({ quickLogin, quickAdmin, onLogIn, onSignUp, onQuickLogIn }) {
   const [showPassword, setShowPassword] = useState(false);
 
   const isSignup = mode === "signup";
+  const isForgot = mode === "forgot";
   const quickAccounts = [];
   if (quickLogin) quickAccounts.push({ ...quickLogin, as: "user", label: "Quick access" });
   if (quickAdmin) quickAccounts.push({ ...quickAdmin, as: "admin", label: "Quick access, admin" });
@@ -87,13 +89,17 @@ function AuthPage({ quickLogin, quickAdmin, onLogIn, onSignUp, onQuickLogIn }) {
 
         <section className="card auth__card" aria-labelledby="auth-title">
           <div className="auth__head">
-            <h2 id="auth-title" className="auth__card-title">{isSignup ? "Create your account" : "Log in"}</h2>
+            <h2 id="auth-title" className="auth__card-title">{isForgot ? "Reset your password" : isSignup ? "Create your account" : "Log in"}</h2>
             <p className="field__hint">
-              {isSignup ? "Free, and takes a minute." : "Welcome back. Pick up where you left off."}
+              {isForgot ? "We'll send you a link." : isSignup ? "Free, and takes a minute." : "Welcome back. Pick up where you left off."}
             </p>
           </div>
 
-          {quickAccounts.length > 0 && !isSignup && (
+          {isForgot && (
+            <ForgotPasswordForm startEmail={form.email} onForgot={onForgot} onBack={() => switchMode("login")} />
+          )}
+
+          {quickAccounts.length > 0 && mode === "login" && (
             <>
               {quickAccounts.map((account) => (
                 <button
@@ -115,6 +121,8 @@ function AuthPage({ quickLogin, quickAdmin, onLogIn, onSignUp, onQuickLogIn }) {
             </>
           )}
 
+          {!isForgot && (
+          <>
           <form className="auth__form" onSubmit={handleSubmit} noValidate>
             {isSignup && <PhotoField file={photoFile} name={form.name} onFileChange={setPhotoFile} />}
 
@@ -175,6 +183,11 @@ function AuthPage({ quickLogin, quickAdmin, onLogIn, onSignUp, onQuickLogIn }) {
               ) : (
                 isSignup && <span className="field__hint">At least 8 characters.</span>
               )}
+              {!isSignup && (
+                <button type="button" className="auth__link auth__forgot" onClick={() => switchMode("forgot")}>
+                  Forgot your password?
+                </button>
+              )}
             </div>
 
             {formError && <p className="auth__error" role="alert">{formError}</p>}
@@ -190,6 +203,8 @@ function AuthPage({ quickLogin, quickAdmin, onLogIn, onSignUp, onQuickLogIn }) {
               {isSignup ? "Log in" : "Create an account"}
             </button>
           </p>
+          </>
+          )}
         </section>
       </main>
     </div>

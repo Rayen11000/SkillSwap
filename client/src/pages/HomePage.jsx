@@ -15,7 +15,7 @@ const STEPS = [
   { title: "Meet, then rate", text: "Agree on a time online or in person. Afterwards, both of you leave a rating that builds trust." },
 ];
 
-function HomePage({ users, skills, matches: matchCards, reviews, requests, currentUserId, onNavigate, onOpenProfile, onRequest, onReport }) {
+function HomePage({ users, skills, badges, matches: matchCards, reviews, requests, currentUserId, onNavigate, onOpenProfile, onRequest, onReport }) {
   const matches = withCurrentRatings(matchCards, reviews);
   const preview = matches.slice(0, 2);
   const featured = [...reviews].sort((a, b) => b.rating - a.rating || b.createdAt.localeCompare(a.createdAt))[0];
@@ -61,6 +61,7 @@ function HomePage({ users, skills, matches: matchCards, reviews, requests, curre
                     key={match.user.id}
                     match={match}
                     skills={skills}
+                    badges={badges[match.user.id]}
                     requestStatus={latest ? latest.status : null}
                     onOpenProfile={onOpenProfile}
                     onRequest={onRequest}

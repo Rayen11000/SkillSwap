@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { Flag, MapPin } from "lucide-react";
 import Avatar from "./Avatar.jsx";
 import RatingStars from "./RatingStars.jsx";
+import BadgeList from "./BadgeList.jsx";
 import StatusBadge from "./StatusBadge.jsx";
 import SwapSkills from "./SwapSkills.jsx";
 
@@ -24,7 +25,7 @@ const variants = {
 
 // One person in the swipe deck. Drag it right to like, left to pass.
 // direction: where the previous card left, so it keeps flying that way while this one appears.
-function SwipeCard({ card, skills, direction, disabled, onSwipe, onOpenProfile, onReport }) {
+function SwipeCard({ card, skills, badges, direction, disabled, onSwipe, onOpenProfile, onReport }) {
   const [offset, setOffset] = useState(0);
   const { user, rating, theyTeachMe, iTeachThem } = card;
 
@@ -67,6 +68,7 @@ function SwipeCard({ card, skills, direction, disabled, onSwipe, onOpenProfile, 
           </h2>
           {user.premium && <StatusBadge status="premium" />}
           <RatingStars average={rating.average} count={rating.count} />
+          <BadgeList ids={badges} />
           {user.location && (
             <span className="match-card__meta">
               <MapPin aria-hidden="true" />

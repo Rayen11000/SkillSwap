@@ -37,3 +37,4 @@ Parent: `App`. Children: `PageHeader`, `Avatar`, `SessionScheduler`, `SessionCar
 - Later: GET /api/sessions?user=me.
 - Wording follows the request's `type` (swap or practice).
 - Ignores sessions whose partner isn't visible (blocked or banned).
+- Upcoming sessions have SessionActions and can be edited in place; cancelled ones show under Past.

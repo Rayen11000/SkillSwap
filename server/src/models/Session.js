@@ -14,7 +14,9 @@ const sessionSchema = new mongoose.Schema(
     format: { type: String, enum: ["online", "in-person"], required: true },
     location: { type: String, default: null },
     link: { type: String, default: null },
-    status: { type: String, enum: ["upcoming", "completed"], default: "upcoming" },
+    status: { type: String, enum: ["upcoming", "completed", "cancelled"], default: "upcoming" },
+    cancelledBy: { type: String, default: null }, // null when it ended with a block or ban
+    cancelReason: { type: String, default: "", maxlength: 200 },
   },
   schemaOptions
 );

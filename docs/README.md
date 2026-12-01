@@ -9,6 +9,7 @@
   - `userUtils.js` — users, skills, ratings, dates, profile / login / sign-up validation
   - `matchUtils.js` — `calculateMatchScore`, `getMatchesForUser`, `filterMatchesByCategory`
   - `chatUtils.js` — merging messages, times, message validation
+  - `calendarUtils.js` — .ics calendar files
   - `exchangeUtils.js` — requests, sessions, reviews, today's date, request/session/review validation
 
 ## Making someone an admin
@@ -24,6 +25,20 @@ npm run make-admin -- someone@email.com
 - Nothing happens until you type `yes`. It refuses unknown, banned or already-admin accounts.
 - The change is saved in the admin log (Admin page, Log tab) as "Command line".
 - Admins don't take part in swaps: they disappear from matches, and their requests and sessions are hidden from partners. Use a separate account for admin work.
+
+## Email
+
+Used for email confirmation and password reset. Fill in `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM` in `server/.env` (see `.env.example`), restart the server, and check with:
+
+```bash
+cd server
+npm run test-email -- me@email.com
+```
+
+- Gmail needs an app password (2-step verification on, then https://myaccount.google.com/apppasswords). Never commit or share it.
+- Without these settings the links are printed in the server terminal (development only). In production without them, confirmation is off and password reset isn't available.
+- Addresses ending in `.test` (demo users) are never mailed.
+- Links go to `CLIENT_URL` (default `http://localhost:5173`). Set it on a public site.
 
 ## Turning on Stripe (test mode)
 
@@ -93,3 +108,10 @@ Both values are needed. Live keys are refused.
 | ConversationList | [ConversationList.md](components/ConversationList.md) | List of conversations |
 | MessageThread | [MessageThread.md](components/MessageThread.md) | One open conversation |
 | NotificationBell | [NotificationBell.md](components/NotificationBell.md) | Bell with notifications |
+| BadgeList | [BadgeList.md](components/BadgeList.md) | Earned badges |
+| VerifyBanner | [VerifyBanner.md](components/VerifyBanner.md) | Asks to confirm the email address |
+| ForgotPasswordForm | [ForgotPasswordForm.md](components/ForgotPasswordForm.md) | Asks for a reset link |
+| ResetPasswordPage | [ResetPasswordPage.md](components/ResetPasswordPage.md) | Page: choose a new password |
+| SearchBox | [SearchBox.md](components/SearchBox.md) | Search by skill |
+| SearchResults | [SearchResults.md](components/SearchResults.md) | People found by skill |
+| SessionActions | [SessionActions.md](components/SessionActions.md) | Calendar, edit, cancel for a session |

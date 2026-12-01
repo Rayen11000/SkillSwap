@@ -28,3 +28,4 @@ Parents: `MatchesPage`. Children: `Avatar`, `RatingStars`, `StatusBadge`, `Pract
 - Partners are computed on the server (`GET /api/practice`).
 - `onReport(user)` opens the report page (flag button).
 - Shows a Premium badge when `user.premium`.
+- `badges` (ids) shows a BadgeList.

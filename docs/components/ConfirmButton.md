@@ -27,3 +27,4 @@ Parents: `ProfilePage`, `SettingsPage`, admin lists. Children: none.
 
 ## Notes / future backend changes
 - Inline, not a modal (design rule).
+- `reasonMax` (default 300). The first button says Back.

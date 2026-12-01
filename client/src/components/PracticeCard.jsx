@@ -1,12 +1,13 @@
 import { ArrowRight, Flag, MapPin, Users } from "lucide-react";
 import Avatar from "./Avatar.jsx";
 import RatingStars from "./RatingStars.jsx";
+import BadgeList from "./BadgeList.jsx";
 import StatusBadge from "./StatusBadge.jsx";
 import PracticeSkills from "./PracticeSkills.jsx";
 
 // One practice partner: someone learning the same skill in the same language.
 // requestStatus: the latest practice request between you, or null.
-function PracticeCard({ partner, skills, requestStatus, onOpenProfile, onRequest, onReport }) {
+function PracticeCard({ partner, skills, badges, requestStatus, onOpenProfile, onRequest, onReport }) {
   const { user, rating } = partner;
   const canRequest = !requestStatus || requestStatus === "rejected";
 
@@ -34,6 +35,7 @@ function PracticeCard({ partner, skills, requestStatus, onOpenProfile, onRequest
         <div className="match-card__badges">
           <RatingStars average={rating.average} count={rating.count} />
           {user.premium && <StatusBadge status="premium" />}
+          <BadgeList ids={badges} />
         </div>
         <button
           type="button"

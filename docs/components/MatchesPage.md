@@ -33,3 +33,4 @@ Parent: `App`. Children: `PageHeader`, `ChoiceChips`, `MatchCard`.
 - Two tabs, `tab` / `onTabChange` (state in App): Swap partners and Practice partners (`practicePartners` from the API). The category filter works on both.
 - Passes `onReport` to the cards.
 - Matches come from the server (`matches`); `premium`, `skillOptions`, `onFilter`, `onUpgrade` drive the Premium filters. Practice is locked for free users.
+- Searching (`onSearch`) replaces the tabs with SearchResults; the category and Premium filters still apply.

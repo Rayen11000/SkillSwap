@@ -27,3 +27,4 @@ Parent: `ProfilePage`. Children: `Avatar`, `RatingStars`, plus whatever buttons 
 ## Notes / future backend changes
 - Changed in Feature 3: the edit-specific props were replaced by `children` so the page decides the action.
 - Shows a Premium badge when `user.premium`.
+- `badges` (ids) shows a BadgeList.

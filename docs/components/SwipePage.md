@@ -36,3 +36,4 @@ Parents: `App`. Children: `PageHeader`, `Tabs`, `SwipeCard`, `MatchScreen`, `Ava
 - TODO(Phase 5): pass `undoLocked` from the plan, daily limit.
 - `plan` replaces `undoLocked`: swipes left today, locked undo and Likes you tab. `swipeState.likes` (Premium), `onUpgrade`.
 - `onOpenChat`: Message on mutual likes and the match screen.
+- `badges`: ids per user.

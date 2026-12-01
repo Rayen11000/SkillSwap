@@ -12,6 +12,7 @@ import authRoutes from "./routes/auth.js";
 import reportRoutes from "./routes/reports.js";
 import swipeRoutes from "./routes/swipes.js";
 import planRoutes from "./routes/plan.js";
+import searchRoutes from "./routes/search.js";
 import matchRoutes from "./routes/matches.js";
 import { handleWebhook } from "./billing.js";
 import chatRoutes from "./routes/chat.js";
@@ -62,6 +63,7 @@ app.use("/api/chat", chatRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/plan", planRoutes);
 app.use("/api/matches", matchRoutes);
+app.use("/api/search", searchRoutes);
 app.use("/api/swipes", swipeRoutes);
 app.use("/api/reports", reportRoutes);
 app.use("/api/blocks", blockRoutes);
@@ -102,6 +104,13 @@ if (await User.collection.findOne(hasOldSkills)) {
   process.exit(1);
 }
 const port = Number(process.env.PORT) || 4000;
-const server = app.listen(port, () => console.log(`✔ SkillSwap API running on http://localhost:${port}`));
+// Express also calls this when starting fails (e.g. another server already uses the port).
+const server = app.listen(port, (error) => {
+  if (error) {
+    console.error(error.code === "EADDRINUSE" ? `✖ Port ${port} is already in use. Stop the other server first.` : error.message);
+    process.exit(1);
+  }
+  console.log(`✔ SkillSwap API running on http://localhost:${port}`);
+});
 startRealtime(server);
 startReminders();

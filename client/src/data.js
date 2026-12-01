@@ -315,6 +315,19 @@ export const users = [
     location: "Brussels, Belgium",
     joinedAt: "2026-11-09",
   },
+  // Hasn't confirmed their email yet: can browse, but not swipe, send requests or message.
+  {
+    id: "u18",
+    name: "Nadia Costa",
+    email: "nadia@skillswap.test",
+    emailVerified: false,
+    bio: "Runner looking for a yoga teacher.",
+    photo: "https://i.pravatar.cc/300?img=26",
+    skillsToTeach: [skill("s18", "intermediate")],
+    skillsToLearn: [skill("s17", "beginner")],
+    location: "Lyon, France",
+    joinedAt: "2026-11-30",
+  },
   // Banned account (see adminLogs): hidden from everyone, can't log in.
   {
     id: "u12",
@@ -465,7 +478,7 @@ export const exchangeRequests = [
 
 // ---------------------------------------------------------------------------
 // Sessions — { id, requestId, participants[], date, time, format, location, link, status }
-// format: "online" | "in-person"   status: "upcoming" | "completed"
+// format: "online" | "in-person"   status: "upcoming" | "completed" | "cancelled" (with cancelledBy, cancelReason)
 // `location` is used for in-person sessions, `link` for online ones (the other is null).
 // ---------------------------------------------------------------------------
 export const sessions = [
@@ -577,6 +590,80 @@ export const sessions = [
     link: "https://meet.example.com/skillswap-se9",
     status: "upcoming",
   },
+  {
+    id: "se11",
+    requestId: "r7",
+    type: "swap",
+    participants: ["u4", "u9"],
+    date: "2026-10-25",
+    time: "10:00",
+    format: "online",
+    location: null,
+    link: "https://meet.jit.si/SkillSwap-demo-se11",
+    status: "completed",
+  },
+  {
+    id: "se12",
+    requestId: "r7",
+    type: "swap",
+    participants: ["u4", "u9"],
+    date: "2026-11-01",
+    time: "10:00",
+    format: "online",
+    location: null,
+    link: "https://meet.jit.si/SkillSwap-demo-se12",
+    status: "completed",
+  },
+  {
+    id: "se13",
+    requestId: "r7",
+    type: "swap",
+    participants: ["u4", "u9"],
+    date: "2026-11-08",
+    time: "10:00",
+    format: "online",
+    location: null,
+    link: "https://meet.jit.si/SkillSwap-demo-se13",
+    status: "completed",
+  },
+  {
+    id: "se14",
+    requestId: "r7",
+    type: "swap",
+    participants: ["u4", "u9"],
+    date: "2026-11-15",
+    time: "10:00",
+    format: "online",
+    location: null,
+    link: "https://meet.jit.si/SkillSwap-demo-se14",
+    status: "completed",
+  },
+  {
+    id: "se15",
+    requestId: "r9",
+    type: "practice",
+    participants: ["u1", "u6"],
+    date: "2026-12-18",
+    time: "18:00",
+    format: "online",
+    location: null,
+    link: "https://meet.jit.si/SkillSwap-demo-se15",
+    status: "upcoming",
+  },
+  {
+    id: "se16",
+    requestId: "r2",
+    type: "swap",
+    participants: ["u3", "u1"],
+    date: "2026-11-12",
+    time: "12:00",
+    format: "in-person",
+    location: "Café Papon, Geneva",
+    link: null,
+    status: "cancelled",
+    cancelledBy: "u3",
+    cancelReason: "I have to work that day, sorry!",
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -654,6 +741,42 @@ export const reviews = [
     rating: 5,
     comment: "Great practice partner. We set each other small photo challenges and it really worked.",
     createdAt: "2026-11-22T20:00:00Z",
+  },
+  {
+    id: "rv9",
+    sessionId: "se11",
+    reviewerId: "u4",
+    revieweeId: "u9",
+    rating: 5,
+    comment: "Clear budget template, and checks that I really use it.",
+    createdAt: "2026-10-25T18:00:00Z",
+  },
+  {
+    id: "rv10",
+    sessionId: "se12",
+    reviewerId: "u4",
+    revieweeId: "u9",
+    rating: 4,
+    comment: "We went a bit fast today, but I learned a lot.",
+    createdAt: "2026-11-01T18:00:00Z",
+  },
+  {
+    id: "rv11",
+    sessionId: "se13",
+    reviewerId: "u4",
+    revieweeId: "u9",
+    rating: 5,
+    comment: "Explained interest rates with bread. Perfect.",
+    createdAt: "2026-11-08T18:00:00Z",
+  },
+  {
+    id: "rv12",
+    sessionId: "se14",
+    reviewerId: "u4",
+    revieweeId: "u9",
+    rating: 5,
+    comment: "Always prepared and kind.",
+    createdAt: "2026-11-15T18:00:00Z",
   },
 ];
 

@@ -79,7 +79,7 @@ skillswap/
 
 Run (two terminals): `cd server && npm run dev` (API, :4000) and `cd client && npm run dev` (http://localhost:5173, proxies `/api` to :4000). First time: `npm install` in both folders. `npm run seed` wipes the database in `MONGODB_URI`.
 Client libraries: react, react-dom, lucide-react (icons), socket.io-client (socket.js only), framer-motion (swipe deck only, components only: no hooks from it); dev: vite, @vitejs/plugin-react. No router, no state library.
-Server libraries: express, mongoose, multer, sharp, stripe, socket.io. Env loaded with Node's `--env-file-if-exists` (no dotenv).
+Server libraries: express, mongoose, multer, sharp, stripe, socket.io, nodemailer. Env loaded with Node's `--env-file-if-exists` (no dotenv).
 
 ## Data shape (MongoDB collections = `client/src/data.js` exports)
 
@@ -120,17 +120,16 @@ Derived values (average rating, match score, user's requests) are **computed** i
 - 2026-12-01 **Phase 4 — Swipe deck:** `Swipe` model, deck, mutual likes, match screen, undo (one step), requests with `source: "swipe"`, phone bottom bar.
 - 2026-12-01 **Phase 5 — Free / Premium:** plans, daily limits, `requirePremium`, Premium filters, likes, boost, undo and practice locks, pricing page, demo upgrade, Stripe test mode (code ready, no keys set, never run against real Stripe), admin grant/revoke.
 - 2026-12-01 **Phase 6 — Chat and notifications:** Socket.io, conversations, read receipts, unread counts, notification bell, reminders, live refresh.
+- 2026-12-01 **Phase 7 — Sessions, search, email, badges:** edit / cancel, Jitsi, .ics, skill search, email confirmation, password reset (Nodemailer), badges.
 
 **In progress**
-- Feature phases (stop after each for user testing): 1 photos · 2 structured skills + practice · 3 admin, reports, blocking · 4 swipe · 5 free/premium · 6 chat + notifications · 7 sessions, search, password reset/verification, badges.
+- All 7 feature phases are built.
 - Development uses `skillswap_dev` (`DB_NAME` in server/.env). The original `skillswap` isn't migrated and its 11 demo users have no email/password. NEVER seed that database: it holds real accounts. Ask before changing `skillswap` in any way.
 
 **Next (ideas, not started)**
-- Edit / cancel a scheduled session; propose-and-confirm times between both users.
-- Search matches by skill name.
-- Forgot password / email verification (needs an email service).
 - Account settings: change email or password, delete account.
-- Deploy server + built client (one Express app) with `MONGODB_URI` as an env var.
+- Migrate the original database (`npm run migrate:skills`) when the user asks.
+- Deploy: persistent disk or Cloudinary for photos, CLIENT_URL, SMTP, security headers (CSP), code splitting (bundle over 500 kB).
 
 ## Decisions
 
@@ -176,7 +175,7 @@ Derived values (average rating, match score, user's requests) are **computed** i
 - 2026-12-01 — One open request per pair per type. The session type is copied from its request, never sent by the client.
 - 2026-12-01 — `npm run seed` refuses databases not ending in _dev/_test; the server refuses unmigrated data.
 - 2026-12-01 — Passwords: scrypt N=32768 r=8 p=3, cost stored in the hash, old hashes upgraded at next login. Every token given to a user (cookie, later reset / verification links) comes from `createToken()` and only `hashToken()` is stored.
-- 2026-12-01 — Never print or return passwords, hashes or tokens (logs, seed output, API, admin routes).
+- 2026-12-01 — Never print or return passwords, hashes or tokens (logs, seed output, API, admin routes). One exception: without SMTP, development prints email links in the terminal (never in production).
 - 2026-12-01 — Every route that shows or contacts users goes through `visibility.js`. Blocks hide, never delete. A block is never revealed (404, same as unknown).
 - 2026-12-01 — Ids from request bodies must pass `requireId` (text only): `findById({ $ne: 1 })` runs as an operator.
 - 2026-12-01 — Admin quick access works only from this computer; Vite sends `X-Forwarded-For` (xfwd) so LAN visitors don't look local.
@@ -191,3 +190,5 @@ Derived values (average rating, match score, user's requests) are **computed** i
 - 2026-12-01 — Socket.io only pushes; every change goes through the API (same login, CSRF and validation). Socket login: cookie + Origin check.
 - 2026-12-01 — client/package.json overrides `ws` (advisory GHSA-37g9-w4hg-h9qr); remove it once engine.io-client updates. Don't run `npm audit fix --force`: it downgrades Socket.io.
 - 2026-12-01 — Phone bar: Swipe, Matches, Chat, Requests, Sessions. Profile is the avatar, notifications the bell.
+- 2026-12-01 — Email link tokens come after `#` so they never reach servers or other sites; the client removes them from the address bar at once.
+- 2026-12-01 — Express 5 calls the listen callback on failure too: index.js exits when the port is taken.

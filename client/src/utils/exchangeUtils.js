@@ -60,12 +60,13 @@ export function getSwapSides(request, meId) {
   };
 }
 
-// Sessions `meId` takes part in, split into upcoming (soonest first) and past (latest first).
+// Sessions `meId` takes part in, split into upcoming (soonest first), past and cancelled (latest first).
 export function getSessionsForUser(sessions, meId) {
   const mine = sessions.filter((s) => s.participants.includes(meId));
   const key = (s) => `${s.date}T${s.time}`;
   return {
     upcoming: mine.filter((s) => s.status === "upcoming").sort((a, b) => key(a).localeCompare(key(b))),
+    cancelled: mine.filter((s) => s.status === "cancelled").sort((a, b) => key(b).localeCompare(key(a))),
     past: mine.filter((s) => s.status === "completed").sort((a, b) => key(b).localeCompare(key(a))),
   };
 }
@@ -115,8 +116,8 @@ export function validateSession(draft, todayISO) {
   if (!draft.date) errors.date = "Pick a date.";
   else if (draft.date < todayISO) errors.date = "Pick today or a later date.";
   if (!draft.time) errors.time = "Pick a time.";
-  if (draft.format === "online" && !/^https?:\/\/\S+$/.test(draft.link.trim())) {
-    errors.link = "Add a meeting link starting with http:// or https://.";
+  if (draft.format === "online" && draft.link.trim() && !/^https?:\/\/\S+$/.test(draft.link.trim())) {
+    errors.link = "Use a meeting link starting with http:// or https://, or leave it empty.";
   }
   if (draft.format === "in-person" && !draft.location.trim()) {
     errors.location = "Add where you'll meet.";

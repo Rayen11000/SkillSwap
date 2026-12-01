@@ -14,7 +14,7 @@ import { getLatestRequestBetween, canRequestExchange } from "../utils/exchangeUt
 
 // Feature 1: shows any user's profile. On your own profile you can edit it; on someone else's you
 // see how your skills line up and can request a swap or a practice.
-function ProfilePage({ user, currentUser, users, skills, categories, skillOptions, practicePartners, reviews, requests, onSaveProfile, isAdmin, hasUpcomingSession, onOpenProfile, onRequest, onReport, onBlock, onOpenSettings, onUpgrade, onOpenChat, onBack }) {
+function ProfilePage({ user, currentUser, users, skills, badges, categories, skillOptions, practicePartners, reviews, requests, onSaveProfile, isAdmin, hasUpcomingSession, onOpenProfile, onRequest, onReport, onBlock, onOpenSettings, onUpgrade, onOpenChat, onBack }) {
   const isOwnProfile = user.id === currentUser.id;
   // A brand-new account has no skills yet, so its own profile opens straight in edit mode.
   const needsSkills = isOwnProfile && !isAdmin && (user.skillsToTeach.length === 0 || user.skillsToLearn.length === 0);
@@ -106,7 +106,7 @@ function ProfilePage({ user, currentUser, users, skills, categories, skillOption
 
         <div className="profile">
           <aside className="profile__aside">
-            <ProfileHeader user={user} rating={rating} teachCount={teaches.length} learnCount={learns.length}>
+            <ProfileHeader user={user} rating={rating} badges={badges[user.id]} teachCount={teaches.length} learnCount={learns.length}>
               {actions}
             </ProfileHeader>
             {!isOwnProfile && !isAdmin && (
@@ -121,7 +121,7 @@ function ProfilePage({ user, currentUser, users, skills, categories, skillOption
                   variant="text"
                   question={`Block ${firstName}? You won't see each other anywhere on SkillSwap.${
                     hasUpcomingSession
-                      ? ` You have an upcoming session: it will be hidden but not cancelled, and ${firstName} won't be told.`
+                      ? ` Your upcoming session is cancelled, and ${firstName} is told it was, without a reason.`
                       : ""
                   }`}
                   confirmLabel="Block"

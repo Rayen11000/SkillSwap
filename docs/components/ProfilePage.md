@@ -37,3 +37,4 @@ Parent: `App`. Children: `ProfileHeader`, `SwapSkills`, `StatusBadge`, `SkillLis
 - Others' profiles: Report user and Block (with a warning when `hasUpcomingSession`). Own profile: Settings (`onOpenSettings`). `isAdmin` hides edit, report and block.
 - `onUpgrade` (free users, own profile) shows See Premium.
 - `onOpenChat` (only when you may chat) shows Message.
+- `badges`: ids per user.

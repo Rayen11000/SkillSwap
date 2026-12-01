@@ -25,3 +25,4 @@ Parents: `MatchCard`, `RequestRow`, `ProfilePage`. Children: none.
 - Also labels practices: `status="practice"`.
 - Also report statuses, `banned` and `admin`.
 - Also `premium` and `free`.
+- Also `cancelled` and `unverified`.

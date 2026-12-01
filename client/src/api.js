@@ -45,10 +45,18 @@ export const signUp = (details) => call("/auth/signup", "POST", details).then((d
 export const quickLogIn = (as) => call("/auth/quick", "POST", { as }).then((data) => data.user);
 export const logOut = () => call("/auth/logout", "POST", {});
 
+// ---------- Email links ----------
+export const verifyEmail = (token) => call("/auth/verify", "POST", { token });
+export const resendVerifyEmail = () => call("/auth/resend", "POST", {});
+export const forgotPassword = (email) => call("/auth/forgot", "POST", { email });
+export const resetPassword = (token, password) => call("/auth/reset", "POST", { token, password });
+
 // ---------- Data ----------
 // Everything the app needs once logged in, loaded in parallel.
 export async function loadAll() {
-  const [categories, skills, skillOptions, reportReasons, blocks, plan, chats, notifications, users, matches, practicePartners, requests, sessions, reviews] = await Promise.all([
+  const [account, badges, categories, skills, skillOptions, reportReasons, blocks, plan, chats, notifications, users, matches, practicePartners, requests, sessions, reviews] = await Promise.all([
+    call("/auth/me").then((data) => data.user),
+    call("/users/badges"),
     call("/categories"),
     call("/skills"),
     call("/skill-options"),
@@ -64,7 +72,7 @@ export async function loadAll() {
     call("/sessions"),
     call("/reviews"),
   ]);
-  return { categories, skills, skillOptions, reportReasons, blocks, plan, chats, notifications, users, matches, practicePartners, requests, sessions, reviews };
+  return { account, badges, categories, skills, skillOptions, reportReasons, blocks, plan, chats, notifications, users, matches, practicePartners, requests, sessions, reviews };
 }
 
 // Practice is Premium: free users simply have no list.
@@ -75,6 +83,8 @@ export const getPracticePartners = () =>
   });
 // filters: { language, level, location }, all optional and Premium
 export const getMatches = (filters) => call(`/matches?${new URLSearchParams(filters)}`);
+// { q, language, level, location }: people who teach a skill whose name contains q
+export const searchPeople = (params) => call(`/search?${new URLSearchParams(params)}`);
 export const updateUser = (user) => call(`/users/${user.id}`, "PUT", user);
 export function uploadPhoto(userId, file) {
   const form = new FormData();
@@ -84,6 +94,8 @@ export function uploadPhoto(userId, file) {
 export const createRequest = (draft) => call("/requests", "POST", draft);
 export const respondToRequest = (requestId, status) => call(`/requests/${requestId}`, "PATCH", { status });
 export const createSession = (draft) => call("/sessions", "POST", draft);
+export const updateSession = (sessionId, draft) => call(`/sessions/${sessionId}`, "PUT", draft);
+export const cancelSession = (sessionId, reason) => call(`/sessions/${sessionId}/cancel`, "POST", { reason });
 export const completeSession = (sessionId) => call(`/sessions/${sessionId}`, "PATCH", { status: "completed" });
 export const createReview = (draft) => call("/reviews", "POST", draft);
 export const createReport = (draft) => call("/reports", "POST", draft);

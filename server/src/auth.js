@@ -6,6 +6,7 @@ import User from "./models/User.js";
 import { HttpError } from "./errors.js";
 import { isPremium } from "./plans.js";
 import { disconnectSession } from "./realtime.js";
+import { canSendLinks } from "./mail.js";
 
 const scryptAsync = promisify(scrypt);
 const COOKIE_NAME = "skillswap_session";
@@ -112,19 +113,29 @@ export async function getSessionUser(req) {
   return login ? login.user : null;
 }
 
-// Middleware for every data route: sets req.userId, req.userRole and req.isPremium or answers 401.
+// Middleware for every data route: sets req.userId, req.userRole, req.isPremium and req.isVerified or answers 401.
 export async function requireAuth(req, res, next) {
   const user = await getSessionUser(req);
   if (!user) throw new HttpError(401, "Please log in to continue.");
   req.userId = user._id;
   req.userRole = user.role;
   req.isPremium = isPremium(user);
+  req.isVerified = isVerified(user);
   next();
 }
 
 // Middleware for every admin route (after requireAuth).
 export function requireAdmin(req, res, next) {
   if (req.userRole !== "admin") throw new HttpError(403, "Only admins can do this.");
+  next();
+}
+
+// Where no links can be sent nobody could confirm, so it isn't asked for.
+export const isVerified = (user) => user.emailVerified !== false || !canSendLinks();
+
+// Middleware: for actions that reach other people (after requireAuth).
+export function requireVerified(req, res, next) {
+  if (!req.isVerified) throw new HttpError(403, "Confirm your email first. Look for our message, or send it again from the top of the page.", "email_unverified");
   next();
 }
 

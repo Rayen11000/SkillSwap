@@ -30,3 +30,4 @@ Parent: `SessionsPage`. Children: `Avatar`, `ChoiceChips`.
 ## Notes / future backend changes
 - Later: POST /api/sessions; possibly propose/confirm between both users.
 - Wording follows `request.type`.
+- `session` makes it an edit form (with an optional reason). The meeting link is optional: the server creates a Jitsi room.

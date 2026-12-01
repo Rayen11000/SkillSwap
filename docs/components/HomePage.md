@@ -32,3 +32,4 @@ Parent: `App`. Children: `MatchCard`, `Avatar`, `RatingStars`.
 - When auth exists, logged-out visitors would see a sign-up version of this page.
 - Passes `onReport` to the cards.
 - `matches` (cards from the API) replaces computing them here.
+- `badges`: ids per user.

@@ -3,34 +3,46 @@ import ChoiceChips from "./ChoiceChips.jsx";
 import Avatar from "./Avatar.jsx";
 import { validateSession } from "../utils/exchangeUtils.js";
 
-// Feature 4: pick a date, time and format for an accepted request.
-function SessionScheduler({ request, partner, iTeach, iLearn, todayISO, onSchedule, onCancel }) {
-  const [draft, setDraft] = useState({ date: "", time: "18:00", format: "online", link: "", location: "" });
+// Feature 4: pick a date, time and format for an accepted request, or change an upcoming session.
+// session: the one being changed, or undefined for a new one. onSchedule may return a promise.
+function SessionScheduler({ request, partner, iTeach, iLearn, todayISO, session, onSchedule, onCancel }) {
+  const isEdit = Boolean(session);
+  const [draft, setDraft] = useState({
+    date: session ? session.date : "",
+    time: session ? session.time : "18:00",
+    format: session ? session.format : "online",
+    link: (session && session.link) || "",
+    location: (session && session.location) || "",
+    reason: "",
+  });
+  const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState({});
 
   function update(field, value) {
     setDraft({ ...draft, [field]: value });
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     const found = validateSession(draft, todayISO);
     setErrors(found);
     if (Object.keys(found).length > 0) return;
-    onSchedule({
-      requestId: request.id,
+    setSaving(true);
+    await onSchedule({
+      ...(isEdit ? { reason: draft.reason.trim() } : { requestId: request.id }),
       date: draft.date,
       time: draft.time,
       format: draft.format,
       link: draft.format === "online" ? draft.link.trim() : null,
       location: draft.format === "in-person" ? draft.location.trim() : null,
     });
+    setSaving(false);
   }
 
   return (
     <form className="card form" onSubmit={handleSubmit} noValidate aria-labelledby="schedule-title">
       <div className="form__intro">
-        <h2 id="schedule-title">Schedule a session</h2>
+        <h2 id="schedule-title">{isEdit ? "Change this session" : "Schedule a session"}</h2>
         <div className="person-line">
           <Avatar src={partner.photo} name={partner.name} size="md" />
           <p>
@@ -84,7 +96,7 @@ function SessionScheduler({ request, partner, iTeach, iLearn, todayISO, onSchedu
 
       {draft.format === "online" ? (
         <div className="field">
-          <label className="field__label" htmlFor="session-link">Meeting link</label>
+          <label className="field__label" htmlFor="session-link">Your own meeting link (optional)</label>
           <input
             id="session-link"
             type="url"
@@ -94,7 +106,11 @@ function SessionScheduler({ request, partner, iTeach, iLearn, todayISO, onSchedu
             aria-invalid={errors.link ? "true" : undefined}
             onChange={(e) => update("link", e.target.value)}
           />
-          {errors.link && <p className="field__error">{errors.link}</p>}
+          {errors.link ? (
+            <p className="field__error">{errors.link}</p>
+          ) : (
+            <span className="field__hint">Leave it empty and we create a Jitsi Meet room. The first person in may have to sign in there.</span>
+          )}
         </div>
       ) : (
         <div className="field">
@@ -111,12 +127,20 @@ function SessionScheduler({ request, partner, iTeach, iLearn, todayISO, onSchedu
         </div>
       )}
 
+      {isEdit && (
+        <div className="field">
+          <label className="field__label" htmlFor="session-reason">Reason (optional)</label>
+          <input id="session-reason" className="input" maxLength={200} value={draft.reason} onChange={(e) => update("reason", e.target.value)} />
+          <span className="field__hint">{partner.name.split(" ")[0]} sees it in the notification.</span>
+        </div>
+      )}
+
       <div className="form__actions">
         <button type="button" className="btn btn--secondary" onClick={onCancel}>
           Cancel
         </button>
-        <button type="submit" className="btn btn--primary">
-          Confirm session
+        <button type="submit" className="btn btn--primary" disabled={saving}>
+          {isEdit ? "Save changes" : "Confirm session"}
         </button>
       </div>
     </form>

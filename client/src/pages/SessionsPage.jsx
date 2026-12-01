@@ -3,9 +3,11 @@ import { CalendarPlus } from "lucide-react";
 import PageHeader from "../components/PageHeader.jsx";
 import Avatar from "../components/Avatar.jsx";
 import SessionScheduler from "../components/SessionScheduler.jsx";
+import SessionActions from "../components/SessionActions.jsx";
 import SessionCard from "../components/SessionCard.jsx";
 import ReviewForm from "../components/ReviewForm.jsx";
 import { getUserById } from "../utils/userUtils.js";
+import { buildIcs, downloadFile } from "../utils/calendarUtils.js";
 import {
   getSessionsForUser,
   getRequestsToSchedule,
@@ -18,7 +20,8 @@ import {
 
 // Features 4 and 5: schedule sessions for accepted requests, list upcoming and past sessions,
 // mark sessions as done and review partners afterwards.
-function SessionsPage({ sessions, requests, reviews, users, skills, currentUserId, schedulingRequestId, onStartScheduling, onCancelScheduling, onSchedule, onComplete, onSubmitReview, onOpenProfile }) {
+function SessionsPage({ sessions, requests, reviews, users, skills, currentUserId, schedulingRequestId, onStartScheduling, onCancelScheduling, onSchedule, onEditSession, onCancelSession, onComplete, onSubmitReview, onOpenProfile }) {
+  const [editingSessionId, setEditingSessionId] = useState(null);
   const [reviewingSessionId, setReviewingSessionId] = useState(null);
 
   const todayISO = getTodayISO();
@@ -26,7 +29,7 @@ function SessionsPage({ sessions, requests, reviews, users, skills, currentUserI
   const hasPartner = (item) => Boolean(getUserById(users, getPartnerId(item, currentUserId)));
   const visibleRequests = requests.filter(hasPartner);
   const visibleSessions = sessions.filter((s) => hasPartner(s) && visibleRequests.some((r) => r.id === s.requestId));
-  const { upcoming, past } = getSessionsForUser(visibleSessions, currentUserId);
+  const { upcoming, past, cancelled } = getSessionsForUser(visibleSessions, currentUserId);
   const toSchedule = getRequestsToSchedule(visibleRequests, visibleSessions, currentUserId);
   const schedulingRequest = visibleRequests.find((r) => r.id === schedulingRequestId) || null;
   const skillById = (id) => skills.find((s) => s.id === id) || { name: "Unknown skill" };
@@ -37,6 +40,16 @@ function SessionsPage({ sessions, requests, reviews, users, skills, currentUserI
     const partner = getUserById(users, getPartnerId(session, currentUserId));
     const sides = getSwapSides(requestById(session.requestId), currentUserId);
     const isReviewing = reviewingSessionId === session.id;
+    const isUpcoming = session.status === "upcoming";
+    const isEditing = isUpcoming && editingSessionId === session.id;
+
+    function handleAddToCalendar() {
+      const about =
+        session.type === "practice"
+          ? `Practise ${skillById(sides.iLearn).name} together.`
+          : `You teach ${skillById(sides.iTeach).name}, you learn ${skillById(sides.iLearn).name}.`;
+      downloadFile(`skillswap-${session.date}.ics`, buildIcs(session, `SkillSwap with ${partner.name}`, about), "text/calendar;charset=utf-8");
+    }
     return (
       <SessionCard
         key={session.id}
@@ -50,7 +63,34 @@ function SessionsPage({ sessions, requests, reviews, users, skills, currentUserI
         onComplete={onComplete}
         onStartReview={setReviewingSessionId}
         onOpenProfile={onOpenProfile}
+        actions={
+          isUpcoming &&
+          !isEditing && (
+            <SessionActions
+              session={session}
+              partnerName={partner.name.split(" ")[0]}
+              onAddToCalendar={handleAddToCalendar}
+              onEdit={setEditingSessionId}
+              onCancel={(reason) => onCancelSession(session.id, reason)}
+            />
+          )
+        }
       >
+        {isEditing && (
+          <SessionScheduler
+            request={requestById(session.requestId)}
+            partner={partner}
+            iTeach={skillById(sides.iTeach)}
+            iLearn={skillById(sides.iLearn)}
+            todayISO={todayISO}
+            session={session}
+            onSchedule={async (draft) => {
+              const saved = await onEditSession(session.id, draft);
+              if (saved) setEditingSessionId(null);
+            }}
+            onCancel={() => setEditingSessionId(null)}
+          />
+        )}
         {isReviewing && (
           <ReviewForm
             sessionId={session.id}
@@ -127,10 +167,10 @@ function SessionsPage({ sessions, requests, reviews, users, skills, currentUserI
 
         <section className="stack-sm" aria-labelledby="past-title">
           <h2 id="past-title">Past</h2>
-          {past.length === 0 ? (
-            <p className="card empty">Completed sessions will show here.</p>
+          {past.length + cancelled.length === 0 ? (
+            <p className="card empty">Finished and cancelled sessions will show here.</p>
           ) : (
-            <ul className="card card--flush rows">{past.map(renderSession)}</ul>
+            <ul className="card card--flush rows">{[...past, ...cancelled].sort((a, b) => `${b.date}T${b.time}`.localeCompare(`${a.date}T${a.time}`)).map(renderSession)}</ul>
           )}
         </section>
       </div>

@@ -30,6 +30,7 @@ Production-style: `cd client && npm run build`, then `cd server && npm start` se
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Optional, test mode only |
 | `CLIENT_URL` | Where Stripe returns to (default `http://localhost:5173`) |
 | `ALLOW_DEMO_UPGRADE` | `true` to allow the demo upgrade in production |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Email, see docs/README.md |
 | `SEED_PASSWORD` | Password `npm run seed` gives every demo user (default `skillswap123`) |
 | `NODE_ENV` | Set to `production` when deployed: adds `Secure` to the login cookie and disables Quick access |
 
@@ -87,6 +88,14 @@ All errors are `{ "error": "message" }` with a 400 / 401 / 403 / 404 / 409 / 415
 | PATCH | `/api/sessions/:id` | status: completed | participant only; date ≤ today |
 | GET | `/api/reviews` | | all reviews (public) |
 | POST | `/api/reviews` | sessionId, rating, comment | completed session you're in; one review per person per session; reviewee = other participant |
+| POST | `/api/auth/verify` | token | confirms the email address (link, 24 h, once) |
+| POST | `/api/auth/resend` | `{}` | login; 5 an hour |
+| POST | `/api/auth/forgot` | email | same answer for every address; 3 mails an hour per address; 503 without a way to send |
+| POST | `/api/auth/reset` | token, password | link 1 h, once; ends every login |
+| GET | `/api/users/badges` | | `{ userId: [badge ids] }` |
+| GET | `/api/search?q=&language=&level=&location=` | | people who teach a skill containing q; filters are **Premium** |
+| PUT | `/api/sessions/:id` | date, time, format, location, link, reason | either person, upcoming only |
+| POST | `/api/sessions/:id/cancel` | reason | either person, upcoming only |
 | GET | `/api/chat` | | everyone you can chat with, latest first, with unread counts |
 | GET | `/api/chat/:userId/messages?before=` | | 30 messages, oldest first. `{ messages, hasMore, partnerReadSeq, myReadSeq }` |
 | POST | `/api/chat/:userId/messages` | text | plain text, 1–2000; 30 a minute (429) |
@@ -125,6 +134,14 @@ All errors are `{ "error": "message" }` with a 400 / 401 / 403 / 404 / 409 / 415
 | DELETE | `/api/admin/reviews/:id` | `{}` | |
 | GET | `/api/admin/log?page=` | | who did what, when |
 
+## Email, badges and sessions
+
+- `src/mail.js`: SMTP (Nodemailer), or links in the terminal in development. `src/emailTokens.js`: single-use links, stored as SHA-256 hashes. `src/rateLimit.js`: in-memory limits.
+- `requireVerified`: swiping, sending requests and messaging need a confirmed email (403, `email_unverified`). Accounts without the `emailVerified` field count as confirmed.
+- `src/badges.js`: computed, never stored. First Swap (a finished swap), 5 / 10 Sessions, Top Rated (4.5 or more from 5 reviews), Polyglot (3 languages: session languages plus language skills taught).
+- Online sessions without a link get `https://meet.jit.si/SkillSwap-<random>`.
+- A block or ban cancels the upcoming sessions between the two (`src/cancelSessions.js`); the other person gets a message that names nobody.
+
 ## Chat, notifications and live updates
 
 - **Who can chat:** accepted request (swap or practice) or mutual like, and neither hidden from the other. Checked on every read and send (`requireChat`); otherwise 404. Admins can't read chats.
@@ -132,7 +149,6 @@ All errors are `{ "error": "message" }` with a 400 / 401 / 403 / 404 / 409 / 415
 - `src/realtime.js` (Socket.io, `/socket.io`): logs in with the same cookie, checks the Origin, and only pushes: `chat:message`, `chat:read`, `chat:changed`, `notifications:changed`, `data:changed`. The one event it receives is `chat:open`. Logging out, a ban and expiry disconnect. One server process only (several need the Redis adapter).
 - `src/notify.js`: `notify(userId, type, { actorId, key, renew, ... })`. Never throws. With a `key` a user gets it once (reminders, matches, one per conversation). Deleted after 90 days.
 - `src/reminders.js`: every 15 minutes while the server runs, "your session is tomorrow" (server date).
-- `session_edited` and `session_cancelled` exist but are sent from Phase 7.
 
 ## Plans and payments
 
@@ -147,5 +163,4 @@ All errors are `{ "error": "message" }` with a 400 / 401 / 403 / 404 / 409 / 415
 
 ## Next steps
 
-- Forgot password / email verification (needs an email service such as Resend or SendGrid).
 - Deploy: host the server (e.g. Render/Railway) with `MONGODB_URI` set as an environment variable, and allow that host's IP in Atlas → Network Access.

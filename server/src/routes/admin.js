@@ -15,6 +15,7 @@ import { DAY, PREMIUM_DAYS, isPremium } from "../plans.js";
 import { cancelSubscriptionNow } from "../billing.js";
 import { notify } from "../notify.js";
 import { dataChanged, disconnectUser } from "../realtime.js";
+import { cancelUpcomingSessions } from "../cancelSessions.js";
 
 const router = Router();
 const PAGE_SIZE = 20;
@@ -65,6 +66,7 @@ router.get("/users", async (req, res) => {
       role: user.role,
       location: user.location,
       joinedAt: user.joinedAt,
+      emailVerified: user.emailVerified !== false,
       premium: isPremium(user),
       premiumUntil: isPremium(user) ? user.premiumUntil : null,
     })),
@@ -95,6 +97,7 @@ router.patch("/users/:id", async (req, res) => {
   if (banned) {
     await AuthSession.deleteMany({ userId: user._id });
     disconnectUser(user._id);
+    await cancelUpcomingSessions(user._id);
   }
   await log(req, banned ? "user.ban" : "user.unban", user._id, reason.trim());
   res.json({ ...brief(user), banned });

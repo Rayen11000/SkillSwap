@@ -5,6 +5,7 @@ import { HttpError, badRequest } from "../errors.js";
 import { checkProfile } from "../validation.js";
 import { receivePhoto, processAvatar } from "../upload.js";
 import { getHiddenUserIds } from "../visibility.js";
+import { getBadges } from "../badges.js";
 import { saveAvatar, deleteAvatar } from "../storage.js";
 
 const router = Router();
@@ -16,6 +17,12 @@ const cleanSkills = (list) => list.map(({ skillId, language, level }) => ({ skil
 router.get("/", async (req, res) => {
   const hidden = await getHiddenUserIds(req.userId);
   res.json(await User.find({ _id: { $nin: [...hidden] } }));
+});
+
+// GET /api/users/badges -> { userId: ["first-swap", ...] } for everyone this user can see
+router.get("/badges", async (req, res) => {
+  const hidden = await getHiddenUserIds(req.userId);
+  res.json(await getBadges(await User.find({ _id: { $nin: [...hidden] } })));
 });
 
 // PUT /api/users/:id -> update your own profile
