@@ -26,3 +26,4 @@ Parents: `SwipePage`. Children: `Avatar`, `SwapSkills`.
 
 ## Notes / future backend changes
 None.
+- `onMessage(userId)` opens the chat.

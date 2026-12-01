@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { AnimatePresence, MotionConfig } from "framer-motion";
-import { Check, Lock, Send, Undo2, X } from "lucide-react";
+import { Check, Lock, MessageCircle, Send, Undo2, X } from "lucide-react";
 import PageHeader from "../components/PageHeader.jsx";
 import Tabs from "../components/Tabs.jsx";
 import Avatar from "../components/Avatar.jsx";
@@ -15,7 +15,7 @@ import { formatDate } from "../utils/userUtils.js";
 // Swipe deck: right (like) or left (pass) on people whose swap works both ways, and the list of mutual likes.
 // swipeState: { status: "loading" | "ready" | "error", error, cards, hasMore, canUndo, mutualLikes, likes }
 // matchedCard: the person just matched with, or null. plan: free users have a daily limit, and undo and likes are locked.
-function SwipePage({ swipeState, matchedCard, plan, currentUser, skills, requests, onLoad, onSwipe, onUndo, onCloseMatch, onRequest, onUpgrade, onOpenProfile, onReport }) {
+function SwipePage({ swipeState, matchedCard, plan, currentUser, skills, requests, onLoad, onSwipe, onUndo, onCloseMatch, onRequest, onOpenChat, onUpgrade, onOpenProfile, onReport }) {
   const [tab, setTab] = useState("deck");
   const [direction, setDirection] = useState("right");
   const [busy, setBusy] = useState(false);
@@ -79,6 +79,7 @@ function SwipePage({ swipeState, matchedCard, plan, currentUser, skills, request
           currentUser={currentUser}
           skills={skills}
           onSendRequest={(userId) => onRequest(userId)}
+          onMessage={(userId) => onOpenChat(userId)}
           onKeepSwiping={onCloseMatch}
         />
       );
@@ -180,6 +181,10 @@ function SwipePage({ swipeState, matchedCard, plan, currentUser, skills, request
                 </div>
               </div>
               <div className="admin-row__actions">
+                <button type="button" className="btn btn--secondary" onClick={() => onOpenChat(item.user.id)}>
+                  <MessageCircle aria-hidden="true" />
+                  Message
+                </button>
                 {canRequest ? (
                   <button type="button" className="btn btn--secondary" onClick={() => onRequest(item.user.id)}>
                     <Send aria-hidden="true" />

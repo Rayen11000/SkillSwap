@@ -10,6 +10,9 @@ import { buildCards, getRatings, mayMatch } from "../cards.js";
 import { requirePremium } from "../auth.js";
 import { consume, getUsed } from "../usage.js";
 import { FREE_LIMITS } from "../plans.js";
+import { notify } from "../notify.js";
+import { dataChanged } from "../realtime.js";
+import { conversationIdOf } from "../chat.js";
 
 const router = Router();
 const DECK_SIZE = 20;
@@ -109,6 +112,11 @@ router.post("/", async (req, res) => {
   // Checked after saving: when both like at the same moment, at least one of them sees the match.
   const matched = liked && (await isMutualLike(me._id, other._id));
   await User.updateOne({ _id: me._id }, { undoableSwipeId: swipe._id });
+  if (matched) {
+    // The person swiping sees the match screen; the other one gets a notification.
+    await notify(other._id, "match", { actorId: me._id, key: `match:${conversationIdOf(me._id, other._id)}` });
+    dataChanged(other._id);
+  }
   const swipesLeft = req.isPremium ? null : Math.max(0, FREE_LIMITS.swipes - (await getUsed(me._id, "swipes")));
   res.status(201).json({ matched, canUndo: !matched, swipesLeft });
 });

@@ -48,13 +48,15 @@ export const logOut = () => call("/auth/logout", "POST", {});
 // ---------- Data ----------
 // Everything the app needs once logged in, loaded in parallel.
 export async function loadAll() {
-  const [categories, skills, skillOptions, reportReasons, blocks, plan, users, matches, practicePartners, requests, sessions, reviews] = await Promise.all([
+  const [categories, skills, skillOptions, reportReasons, blocks, plan, chats, notifications, users, matches, practicePartners, requests, sessions, reviews] = await Promise.all([
     call("/categories"),
     call("/skills"),
     call("/skill-options"),
     call("/report-reasons"),
     getBlocks(),
     getPlan(),
+    getChats(),
+    getNotifications(),
     call("/users"),
     getMatches({}),
     getPracticePartners(),
@@ -62,7 +64,7 @@ export async function loadAll() {
     call("/sessions"),
     call("/reviews"),
   ]);
-  return { categories, skills, skillOptions, reportReasons, blocks, plan, users, matches, practicePartners, requests, sessions, reviews };
+  return { categories, skills, skillOptions, reportReasons, blocks, plan, chats, notifications, users, matches, practicePartners, requests, sessions, reviews };
 }
 
 // Practice is Premium: free users simply have no list.
@@ -95,6 +97,17 @@ export const getMutualLikes = () => call("/swipes/matches");
 export const sendSwipe = (userId, liked) => call("/swipes", "POST", { userId, liked });
 export const undoSwipe = () => call("/swipes/undo", "POST", {});
 export const getLikes = () => call("/swipes/likes");
+
+// ---------- Chat ----------
+export const getChats = () => call("/chat");
+export const getMessages = (userId, before) => call(`/chat/${userId}/messages${before ? `?before=${before}` : ""}`);
+export const sendMessage = (userId, text) => call(`/chat/${userId}/messages`, "POST", { text });
+export const markChatRead = (userId, seq) => call(`/chat/${userId}/read`, "POST", { seq });
+
+// ---------- Notifications ----------
+export const getNotifications = () => call("/notifications");
+export const readNotification = (id) => call(`/notifications/${id}/read`, "POST", {});
+export const readAllNotifications = () => call("/notifications/read-all", "POST", {});
 
 // ---------- Plan ----------
 export const getPlan = () => call("/plan");

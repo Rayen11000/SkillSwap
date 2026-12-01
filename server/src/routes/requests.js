@@ -9,6 +9,8 @@ import { getHiddenUserIds, requireVisible } from "../visibility.js";
 import { isMutualLike } from "../swiping.js";
 import { premiumRequired } from "../auth.js";
 import { consume } from "../usage.js";
+import { notify } from "../notify.js";
+import { dataChanged } from "../realtime.js";
 
 const router = Router();
 const involving = (userId) => ({ $or: [{ fromUserId: userId }, { toUserId: userId }] });
@@ -87,6 +89,8 @@ router.post("/", async (req, res) => {
       status: "pending",
       createdAt: new Date().toISOString(),
     });
+    await notify(partner._id, "request_new", { actorId: req.userId, type });
+    dataChanged(partner._id);
     res.status(201).json(request);
   } catch (error) {
     if (giveBack) await giveBack();
@@ -104,9 +108,19 @@ router.patch("/:id", async (req, res) => {
   await requireVisible(req.userId, request.fromUserId);
   if (request.status !== "pending") throw new HttpError(409, "This request has already been answered.");
 
-  request.status = status;
-  await request.save();
-  res.json(request);
+  // The condition makes two answers at once count only once.
+  const answered = await ExchangeRequest.findOneAndUpdate(
+    { _id: request._id, status: "pending" },
+    { status },
+    { returnDocument: "after" }
+  );
+  if (!answered) throw new HttpError(409, "This request has already been answered.");
+  await notify(request.fromUserId, status === "accepted" ? "request_accepted" : "request_declined", {
+    actorId: req.userId,
+    type: request.type,
+  });
+  dataChanged(request.fromUserId);
+  res.json(answered);
 });
 
 export default router;

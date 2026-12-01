@@ -731,3 +731,70 @@ export const swipes = [
   { id: "sw5", from: "u15", to: "u1", liked: false, createdAt: "2026-11-28T10:00:00Z" },
   { id: "sw6", from: "u2", to: "u3", liked: false, createdAt: "2026-11-20T10:00:00Z" },
 ];
+
+// ---------------------------------------------------------------------------
+// Conversations — { id (both user ids, sorted), participants, seq, reads, lastMessage, lastMessageAt }
+// Messages are numbered by seq; reads says up to which number each person has read.
+// ---------------------------------------------------------------------------
+export const conversations = [
+  {
+    id: "u1:u2",
+    participants: ["u1", "u2"],
+    seq: 6,
+    reads: { u1: 5, u2: 6 },
+    lastMessage: { text: "Shall we plan the next one?", senderId: "u2" },
+    lastMessageAt: "2026-11-29T09:41:00Z",
+  },
+  {
+    id: "u1:u3",
+    participants: ["u1", "u3"],
+    seq: 3,
+    reads: { u1: 3, u3: 3 },
+    lastMessage: { text: "がんばって!", senderId: "u3" },
+    lastMessageAt: "2026-11-22T12:21:00Z",
+  },
+  {
+    id: "u1:u11",
+    participants: ["u1", "u11"],
+    seq: 2,
+    reads: { u1: 0, u11: 2 },
+    lastMessage: { text: "Would you swap JavaScript for photography?", senderId: "u11" },
+    lastMessageAt: "2026-11-26T08:36:00Z",
+  },
+  {
+    id: "u10:u5",
+    participants: ["u10", "u5"],
+    seq: 2,
+    reads: { u5: 2, u10: 2 },
+    lastMessage: { text: "¡Sí! Domingo a las 17:30.", senderId: "u10" },
+    lastMessageAt: "2026-11-30T16:05:00Z",
+  },
+];
+
+export const messages = [
+  { id: "m1", conversationId: "u1:u2", seq: 1, senderId: "u2", text: "Hi Nour! Saturday at Café Mokxa again?", createdAt: "2026-11-18T17:02:00Z" },
+  { id: "m2", conversationId: "u1:u2", seq: 2, senderId: "u1", text: "Yes, same time works for me.", createdAt: "2026-11-18T17:10:00Z" },
+  { id: "m3", conversationId: "u1:u2", seq: 3, senderId: "u2", text: "I'll bring the printed chord charts.", createdAt: "2026-11-18T17:12:00Z" },
+  { id: "m4", conversationId: "u1:u2", seq: 4, senderId: "u1", text: "Perfect. I'll have your nav menu ready to look at.", createdAt: "2026-11-18T17:15:00Z" },
+  { id: "m5", conversationId: "u1:u2", seq: 5, senderId: "u2", text: "Thanks for the last session, the menu works now!", createdAt: "2026-11-29T09:40:00Z" },
+  { id: "m6", conversationId: "u1:u2", seq: 6, senderId: "u2", text: "Shall we plan the next one?", createdAt: "2026-11-29T09:41:00Z" },
+  { id: "m7", conversationId: "u1:u3", seq: 1, senderId: "u3", text: "Could we start with greetings and numbers?", createdAt: "2026-11-22T12:00:00Z" },
+  { id: "m8", conversationId: "u1:u3", seq: 2, senderId: "u1", text: "Great idea. I'll review hiragana before.", createdAt: "2026-11-22T12:20:00Z" },
+  { id: "m9", conversationId: "u1:u3", seq: 3, senderId: "u3", text: "がんばって!", createdAt: "2026-11-22T12:21:00Z" },
+  { id: "m10", conversationId: "u1:u11", seq: 1, senderId: "u11", text: "Nice to match with you!", createdAt: "2026-11-26T08:35:00Z" },
+  { id: "m11", conversationId: "u1:u11", seq: 2, senderId: "u11", text: "Would you swap JavaScript for photography?", createdAt: "2026-11-26T08:36:00Z" },
+  { id: "m12", conversationId: "u10:u5", seq: 1, senderId: "u5", text: "¿Listo para practicar?", createdAt: "2026-11-30T16:00:00Z" },
+  { id: "m13", conversationId: "u10:u5", seq: 2, senderId: "u10", text: "¡Sí! Domingo a las 17:30.", createdAt: "2026-11-30T16:05:00Z" },
+];
+
+// ---------------------------------------------------------------------------
+// Notifications — { id, userId, type, actorId, text, page, read, createdAt, key? }
+// ---------------------------------------------------------------------------
+export const notifications = [
+  { id: "n1", userId: "u1", type: "message", actorId: "u2", text: "New message from Mateo Ruiz.", page: "chat", read: false, createdAt: "2026-11-29T09:41:00Z", key: "message:u1:u2" },
+  { id: "n2", userId: "u1", type: "request_new", actorId: "u10", text: "Tomás Silva sent you a practice request.", page: "requests", read: false, createdAt: "2026-11-28T18:05:00Z" },
+  { id: "n3", userId: "u1", type: "match", actorId: "u11", text: "You and Inès Carvalho liked each other. It's a match!", page: "swipe", read: false, createdAt: "2026-11-26T08:30:00Z", key: "match:u1:u11" },
+  { id: "n4", userId: "u1", type: "review", actorId: "u6", text: "Daniel Okoro left you a review.", page: "profile", read: true, createdAt: "2026-11-22T20:00:00Z" },
+  { id: "n5", userId: "u1", type: "message", actorId: "u11", text: "New message from Inès Carvalho.", page: "chat", read: false, createdAt: "2026-11-26T08:36:00Z", key: "message:u1:u11" },
+  { id: "n6", userId: "u2", type: "report_reviewed", actorId: null, text: "An admin reviewed your report. Thank you for telling us.", page: "home", read: true, createdAt: "2026-11-06T08:00:00Z" },
+];

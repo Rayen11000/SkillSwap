@@ -3,10 +3,12 @@
 - [design-system.md](design-system.md) — colours, fonts, spacing, components, motion. Every component follows it.
 - [backend.md](backend.md) — Express + MongoDB server: setup, settings, endpoints and rules.
 - `client/src/api.js` — every call to the API (plain async functions, used only by App).
+- `client/src/socket.js` — the live connection (receives only).
 - [components/](components/) — one file per component.
 - Helpers live in `client/src/utils/` (pure functions, documented inline):
   - `userUtils.js` — users, skills, ratings, dates, profile / login / sign-up validation
   - `matchUtils.js` — `calculateMatchScore`, `getMatchesForUser`, `filterMatchesByCategory`
+  - `chatUtils.js` — merging messages, times, message validation
   - `exchangeUtils.js` — requests, sessions, reviews, today's date, request/session/review validation
 
 ## Making someone an admin
@@ -87,3 +89,7 @@ Both values are needed. Live keys are refused.
 | UpgradePrompt | [UpgradePrompt.md](components/UpgradePrompt.md) | Explains a Premium lock |
 | LikesList | [LikesList.md](components/LikesList.md) | People who liked you (Premium) |
 | MatchFilters | [MatchFilters.md](components/MatchFilters.md) | Premium filters on Matches |
+| ChatPage | [ChatPage.md](components/ChatPage.md) | Page: conversations |
+| ConversationList | [ConversationList.md](components/ConversationList.md) | List of conversations |
+| MessageThread | [MessageThread.md](components/MessageThread.md) | One open conversation |
+| NotificationBell | [NotificationBell.md](components/NotificationBell.md) | Bell with notifications |

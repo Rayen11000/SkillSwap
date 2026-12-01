@@ -74,6 +74,12 @@ export function checkReport(draft) {
   return null;
 }
 
+export function checkMessage(text) {
+  if (!isText(text) || !text.trim()) return "Write a message first.";
+  if (text.length > 2000) return "Keep your message under 2000 characters.";
+  return null;
+}
+
 export function checkMatchFilters({ language, level, location }) {
   if (!isText(language) || (language && !LANGUAGES.includes(language))) return "Choose a language from the list.";
   if (!isText(level) || (level && !LEVELS.includes(level))) return "Choose a level from the list.";

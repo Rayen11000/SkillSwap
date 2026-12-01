@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ArrowLeftRight, CalendarDays, Layers, Shield, UserRound, Users } from "lucide-react";
+import { ArrowLeftRight, CalendarDays, Layers, MessageCircle, Shield, UserRound, Users } from "lucide-react";
 import NavBar from "./components/NavBar.jsx";
 import Toast from "./components/Toast.jsx";
 import HomePage from "./pages/HomePage.jsx";
@@ -9,12 +9,15 @@ import MatchesPage from "./pages/MatchesPage.jsx";
 import RequestPage from "./pages/RequestPage.jsx";
 import RequestsPage from "./pages/RequestsPage.jsx";
 import SessionsPage from "./pages/SessionsPage.jsx";
+import ChatPage from "./pages/ChatPage.jsx";
 import ReportPage from "./pages/ReportPage.jsx";
 import SettingsPage from "./pages/SettingsPage.jsx";
 import PricingPage from "./pages/PricingPage.jsx";
 import AdminPage from "./pages/AdminPage.jsx";
 import AuthPage from "./pages/AuthPage.jsx";
 import * as api from "./api.js";
+import { closeSocket, connectSocket, setOpenChat } from "./socket.js";
+import { mergeMessages, getLastIncomingSeq } from "./utils/chatUtils.js";
 import { getUserById } from "./utils/userUtils.js";
 import { getRequestsForUser, getSessionsForUser, getReviewBy } from "./utils/exchangeUtils.js";
 
@@ -25,6 +28,7 @@ const PAGE_TITLES = {
   requests: "Requests",
   sessions: "Sessions",
   request: "Request a swap",
+  chat: "Chat",
   report: "Report a user",
   settings: "Settings",
   pricing: "Free or Premium",
@@ -71,9 +75,15 @@ function App() {
   const [requestsTab, setRequestsTab] = useState("received");
   const [schedulingRequestId, setSchedulingRequestId] = useState(null);
   const [notice, setNotice] = useState(null);
+  const [chats, setChats] = useState([]); // everyone you can chat with: [{ partner, lastMessage, lastMessageAt, unread }]
+  // The open conversation: { partnerId, status, error, messages, hasMore, partnerReadSeq, myReadSeq } or null
+  const [thread, setThread] = useState(null);
+  const [notifications, setNotifications] = useState({ items: [], unread: 0 });
+  const [pageVisible, setPageVisible] = useState(!document.hidden);
 
   const currentUser = getUserById(users, currentUserId);
   const viewedUser = getUserById(users, viewedUserId) || currentUser;
+  const homePage = isAdmin ? "admin" : "home";
 
   // On start (and on "Try again"): find out who is logged in, then load their data.
   useEffect(() => {
@@ -95,6 +105,89 @@ function App() {
       cancelled = true;
     };
   }, [reloadKey]);
+
+  // ---------- Live updates ----------
+  // Connected while logged in. Handlers only use state setters and API calls, so they never work with old state.
+  useEffect(() => {
+    if (phase !== "ready") return;
+    let firstConnect = true;
+    let reloadTimer;
+    // Several changes in a row cause one reload.
+    const reloadSoon = () => {
+      clearTimeout(reloadTimer);
+      reloadTimer = setTimeout(reloadQuietly, 300);
+    };
+    const close = connectSocket({
+      connect: () => {
+        // After a lost connection: catch up on what was missed.
+        if (!firstConnect) {
+          reloadSoon();
+          setThread((current) => (current && current.status === "ready" ? { ...current, stale: true } : current));
+        }
+        firstConnect = false;
+      },
+      // The server ended the connection: logged out elsewhere, expired or banned. The next call says so (401).
+      disconnect: (reason) => {
+        if (reason === "io server disconnect") reloadQuietly();
+      },
+      "data:changed": reloadSoon,
+      "notifications:changed": refreshNotifications,
+      "chat:changed": refreshChats,
+      "chat:message": ({ partnerId, message }) => {
+        setThread((current) =>
+          current && current.partnerId === partnerId && current.status === "ready"
+            ? { ...current, messages: mergeMessages(current.messages, [message]) }
+            : current
+        );
+        refreshChats();
+      },
+      "chat:read": ({ partnerId, seq }) => {
+        setThread((current) =>
+          current && current.partnerId === partnerId
+            ? { ...current, partnerReadSeq: Math.max(current.partnerReadSeq, seq) }
+            : current
+        );
+      },
+    });
+    return () => {
+      clearTimeout(reloadTimer);
+      close();
+    };
+  }, [phase, currentUserId]);
+
+  useEffect(() => {
+    const update = () => setPageVisible(!document.hidden);
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
+
+  // The chat really on screen: its messages count as read and need no notification.
+  const viewedChatId = activePage === "chat" && pageVisible && thread && thread.status === "ready" ? thread.partnerId : null;
+  const lastIncomingSeq = viewedChatId ? getLastIncomingSeq(thread.messages, viewedChatId) : 0;
+
+  useEffect(() => {
+    setOpenChat(viewedChatId);
+  }, [viewedChatId]);
+
+  useEffect(() => {
+    if (!viewedChatId || lastIncomingSeq <= thread.myReadSeq) return;
+    api
+      .markChatRead(viewedChatId, lastIncomingSeq)
+      .then(() => {
+        setThread((current) =>
+          current && current.partnerId === viewedChatId
+            ? { ...current, myReadSeq: Math.max(current.myReadSeq, lastIncomingSeq) }
+            : current
+        );
+        refreshChats();
+      })
+      .catch(() => {}); // the next message tries again
+  }, [viewedChatId, lastIncomingSeq]);
+
+  // After a lost connection: load the newest messages of the open chat again.
+  useEffect(() => {
+    if (thread && thread.stale) loadThread(thread.partnerId);
+  }, [thread?.stale]);
 
   // Start each new screen at the top and keep the tab title in sync.
   useEffect(() => {
@@ -149,6 +242,8 @@ function App() {
     setBlocks(data.blocks);
     setUsers(data.users);
     setPlan(data.plan);
+    setChats(data.chats);
+    setNotifications(data.notifications);
     setMatches(data.matches);
     setPracticePartners(data.practicePartners);
     setRequests(data.requests);
@@ -167,6 +262,9 @@ function App() {
     setReportTarget(null);
     setUsers([]);
     setPlan(null);
+    setChats([]);
+    setThread(null);
+    setNotifications({ items: [], unread: 0 });
     setMatches([]);
     setPracticePartners([]);
     setRequests([]);
@@ -211,6 +309,7 @@ function App() {
   }
 
   async function handleLogOut() {
+    closeSocket();
     try {
       await api.logOut();
     } catch {
@@ -225,6 +324,7 @@ function App() {
     setActivePage(pageId);
     if (pageId === "profile") setViewedUserId(currentUserId);
     if (pageId !== "sessions") setSchedulingRequestId(null);
+    if (pageId === "chat") setThread(null);
   }
 
   function openProfile(userId) {
@@ -326,6 +426,7 @@ function App() {
     try {
       const updated = await api.respondToRequest(requestId, status);
       setRequests((all) => all.map((r) => (r.id === updated.id ? updated : r)));
+      if (status === "accepted") refreshChats(); // you can chat now
       const name = (getUserById(users, updated.fromUserId) || { name: "them" }).name;
       showNotice(status === "accepted" ? `You accepted ${name}'s request. Schedule a session next.` : `Request from ${name} declined`);
     } catch (error) {
@@ -370,6 +471,119 @@ function App() {
     }
   }
 
+  // ---------- Chat and notifications ----------
+  // Background refreshes: a failure keeps what's on screen. Only an ended login is acted on.
+  function handleQuietError(error) {
+    if (error.status === 401) leaveApp("Your session ended. Please log in again.");
+  }
+  async function reloadQuietly() {
+    try {
+      applyData(await api.loadAll());
+    } catch (error) {
+      handleQuietError(error);
+    }
+  }
+  function refreshChats() {
+    api.getChats().then(setChats).catch(handleQuietError);
+  }
+  function refreshNotifications() {
+    api.getNotifications().then(setNotifications).catch(handleQuietError);
+  }
+
+  function openChat(partnerId) {
+    if (activePage !== "chat") setPreviousPage(activePage);
+    setActivePage("chat");
+    setMatchedCard(null);
+    loadThread(partnerId);
+  }
+
+  // GET /api/chat/:userId/messages (the newest page)
+  async function loadThread(partnerId) {
+    const empty = { partnerId, error: "", messages: [], hasMore: false, partnerReadSeq: 0, myReadSeq: 0 };
+    // Opening the same chat again (after a lost connection) keeps its messages on screen meanwhile.
+    setThread((current) =>
+      current && current.partnerId === partnerId && current.status === "ready"
+        ? { ...current, stale: false }
+        : { ...empty, status: "loading" }
+    );
+    try {
+      const data = await api.getMessages(partnerId);
+      setThread((current) => {
+        if (!current || current.partnerId !== partnerId) return current; // another chat was opened meanwhile
+        if (current.status !== "ready") return { ...empty, status: "ready", ...data };
+        // Older pages already loaded stay, unless so much was missed that there would be a gap.
+        const newest = current.messages.length ? current.messages[current.messages.length - 1].seq : 0;
+        const connects = data.messages.length === 0 || data.messages[0].seq <= newest + 1;
+        return connects
+          ? { ...current, ...data, messages: mergeMessages(current.messages, data.messages), hasMore: current.hasMore }
+          : { ...current, ...data };
+      });
+    } catch (error) {
+      if (error.status === 401) return showError(error);
+      setThread((current) =>
+        current && current.partnerId === partnerId && current.status === "loading"
+          ? { ...current, status: "error", error: error.message }
+          : current
+      );
+    }
+  }
+
+  async function handleLoadOlder() {
+    const { partnerId, messages } = thread;
+    try {
+      const data = await api.getMessages(partnerId, messages[0].seq);
+      setThread((current) =>
+        current && current.partnerId === partnerId
+          ? { ...current, messages: mergeMessages(current.messages, data.messages), hasMore: data.hasMore }
+          : current
+      );
+    } catch (error) {
+      showError(error);
+    }
+  }
+
+  // POST /api/chat/:userId/messages. Resolves to true when sent.
+  async function handleSendMessage(text) {
+    const { partnerId } = thread;
+    try {
+      const message = await api.sendMessage(partnerId, text);
+      setThread((current) =>
+        current && current.partnerId === partnerId
+          ? { ...current, messages: mergeMessages(current.messages, [message]) }
+          : current
+      );
+      refreshChats();
+      return true;
+    } catch (error) {
+      showError(error);
+      return false;
+    }
+  }
+
+  // A click on a notification: mark it as read and go where it happened.
+  function handleOpenNotification(item) {
+    handleReadNotification(item);
+    if (item.page === "chat" && item.actor) openChat(item.actor.id);
+    else goTo(item.page === "home" ? homePage : item.page);
+  }
+  async function handleReadNotification(item) {
+    if (item.read) return;
+    try {
+      await api.readNotification(item.id);
+      refreshNotifications();
+    } catch (error) {
+      showError(error);
+    }
+  }
+  async function handleReadAllNotifications() {
+    try {
+      await api.readAllNotifications();
+      refreshNotifications();
+    } catch (error) {
+      showError(error);
+    }
+  }
+
   // ---------- Swiping ----------
   // People in the deck may have joined after `users` was loaded: add them, so their profile can open.
   function rememberUsers(people) {
@@ -405,6 +619,7 @@ function App() {
       setSwipeState((state) => ({ ...state, canUndo }));
       if (matched) {
         setMatchedCard(card);
+        refreshChats(); // you can chat now
         setSwipeState((state) => ({
           ...state,
           mutualLikes: [{ ...card, matchedAt: new Date().toISOString() }, ...state.mutualLikes],
@@ -503,6 +718,7 @@ function App() {
       setRequestTargetId(null);
       setSchedulingRequestId(null);
       setMatchedCard(null);
+      setThread(null);
       applyData(await api.loadAll());
       showNotice(`You blocked ${user.name}. You can undo this in Settings.`);
     } catch (error) {
@@ -591,22 +807,33 @@ function App() {
   const navLinks = isAdmin
     ? [
         { id: "admin", label: "Admin", Icon: Shield },
-        { id: "profile", label: "Profile", Icon: UserRound },
+        { id: "profile", label: "Profile", Icon: UserRound, desktopOnly: true },
       ]
     : [
         { id: "swipe", label: "Swipe", Icon: Layers },
         { id: "matches", label: "Matches", Icon: Users },
+        { id: "chat", label: "Chat", Icon: MessageCircle, count: chats.reduce((sum, chat) => sum + chat.unread, 0) },
         { id: "requests", label: "Requests", Icon: ArrowLeftRight, count: pendingReceived },
         { id: "sessions", label: "Sessions", Icon: CalendarDays, count: reviewsDue },
-        { id: "profile", label: "Profile", Icon: UserRound },
+        { id: "profile", label: "Profile", Icon: UserRound, desktopOnly: true },
       ];
-  const homePage = isAdmin ? "admin" : "home";
   const requestTarget = requestTargetId ? getUserById(users, requestTargetId) : null;
   const navActive = activePage === "profile" && viewedUserId !== currentUserId ? null : activePage;
 
   return (
     <>
-      <NavBar currentUser={currentUser} links={navLinks} activePage={navActive} homePage={homePage} onNavigate={goTo} onLogOut={handleLogOut} />
+      <NavBar
+        currentUser={currentUser}
+        links={navLinks}
+        activePage={navActive}
+        homePage={homePage}
+        notifications={notifications}
+        onOpenNotification={handleOpenNotification}
+        onReadNotification={handleReadNotification}
+        onReadAllNotifications={handleReadAllNotifications}
+        onNavigate={goTo}
+        onLogOut={handleLogOut}
+      />
 
       {activePage === "home" && (
         <HomePage
@@ -640,6 +867,7 @@ function App() {
           onReport={startReport}
           onBlock={handleBlock}
           onOpenSettings={() => goTo("settings")}
+          onOpenChat={chats.some((chat) => chat.partner.id === viewedUser.id) ? openChat : null}
           onUpgrade={plan.premium || isAdmin ? null : () => goTo("pricing")}
           isAdmin={isAdmin}
           hasUpcomingSession={sessions.some((s) => s.status === "upcoming" && s.participants.includes(viewedUser.id))}
@@ -664,6 +892,7 @@ function App() {
             setMatchedCard(null);
             startRequest(userId, "swap", "swipe");
           }}
+          onOpenChat={openChat}
           onOpenProfile={openProfile}
           onReport={startReport}
         />
@@ -703,6 +932,21 @@ function App() {
           reviews={reviews}
           onSend={handleSendRequest}
           onCancel={() => setActivePage(previousPage)}
+        />
+      )}
+
+      {activePage === "chat" && !isAdmin && (
+        <ChatPage
+          chats={chats}
+          thread={thread}
+          currentUserId={currentUserId}
+          onOpenChat={openChat}
+          onCloseChat={() => setThread(null)}
+          onSend={handleSendMessage}
+          onLoadOlder={handleLoadOlder}
+          onOpenProfile={openProfile}
+          onReport={startReport}
+          onFindMatches={() => goTo("matches")}
         />
       )}
 

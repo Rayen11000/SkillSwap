@@ -87,6 +87,12 @@ All errors are `{ "error": "message" }` with a 400 / 401 / 403 / 404 / 409 / 415
 | PATCH | `/api/sessions/:id` | status: completed | participant only; date ≤ today |
 | GET | `/api/reviews` | | all reviews (public) |
 | POST | `/api/reviews` | sessionId, rating, comment | completed session you're in; one review per person per session; reviewee = other participant |
+| GET | `/api/chat` | | everyone you can chat with, latest first, with unread counts |
+| GET | `/api/chat/:userId/messages?before=` | | 30 messages, oldest first. `{ messages, hasMore, partnerReadSeq, myReadSeq }` |
+| POST | `/api/chat/:userId/messages` | text | plain text, 1–2000; 30 a minute (429) |
+| POST | `/api/chat/:userId/read` | seq | read up to this message |
+| GET | `/api/notifications` | | `{ items, unread }`, latest 30 |
+| POST | `/api/notifications/:id/read`, `/read-all` | `{}` | your own only |
 | GET | `/api/plan` | | plan, what's left today, boost, billing mode (`stripe`, `demo`, `none`) |
 | POST | `/api/plan/checkout` | `{}` | Stripe mode only. `{ url }` |
 | POST | `/api/plan/demo-upgrade` | `{}` | demo mode only: 30 days, nothing charged |
@@ -118,6 +124,15 @@ All errors are `{ "error": "message" }` with a 400 / 401 / 403 / 404 / 409 / 415
 | GET | `/api/admin/reviews?page=` | | |
 | DELETE | `/api/admin/reviews/:id` | `{}` | |
 | GET | `/api/admin/log?page=` | | who did what, when |
+
+## Chat, notifications and live updates
+
+- **Who can chat:** accepted request (swap or practice) or mutual like, and neither hidden from the other. Checked on every read and send (`requireChat`); otherwise 404. Admins can't read chats.
+- `src/chat.js`: one `Conversation` per pair (`_id` = both ids, sorted); messages are numbered (`seq`), `reads` holds how far each person read. Text is cleaned (control and direction characters) and never treated as HTML.
+- `src/realtime.js` (Socket.io, `/socket.io`): logs in with the same cookie, checks the Origin, and only pushes: `chat:message`, `chat:read`, `chat:changed`, `notifications:changed`, `data:changed`. The one event it receives is `chat:open`. Logging out, a ban and expiry disconnect. One server process only (several need the Redis adapter).
+- `src/notify.js`: `notify(userId, type, { actorId, key, renew, ... })`. Never throws. With a `key` a user gets it once (reminders, matches, one per conversation). Deleted after 90 days.
+- `src/reminders.js`: every 15 minutes while the server runs, "your session is tomorrow" (server date).
+- `session_edited` and `session_cancelled` exist but are sent from Phase 7.
 
 ## Plans and payments
 

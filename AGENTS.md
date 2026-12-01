@@ -78,8 +78,8 @@ skillswap/
 ```
 
 Run (two terminals): `cd server && npm run dev` (API, :4000) and `cd client && npm run dev` (http://localhost:5173, proxies `/api` to :4000). First time: `npm install` in both folders. `npm run seed` wipes the database in `MONGODB_URI`.
-Client libraries: react, react-dom, lucide-react (icons), framer-motion (swipe deck only, components only: no hooks from it); dev: vite, @vitejs/plugin-react. No router, no state library.
-Server libraries: express, mongoose, multer, sharp, stripe. Env loaded with Node's `--env-file-if-exists` (no dotenv).
+Client libraries: react, react-dom, lucide-react (icons), socket.io-client (socket.js only), framer-motion (swipe deck only, components only: no hooks from it); dev: vite, @vitejs/plugin-react. No router, no state library.
+Server libraries: express, mongoose, multer, sharp, stripe, socket.io. Env loaded with Node's `--env-file-if-exists` (no dotenv).
 
 ## Data shape (MongoDB collections = `client/src/data.js` exports)
 
@@ -119,6 +119,7 @@ Derived values (average rating, match score, user's requests) are **computed** i
 - 2026-12-01 **Phase 3 — Admin, reports, blocking:** admin role (seed only), bans, reports, blocks, admin dashboard and log, settings page.
 - 2026-12-01 **Phase 4 — Swipe deck:** `Swipe` model, deck, mutual likes, match screen, undo (one step), requests with `source: "swipe"`, phone bottom bar.
 - 2026-12-01 **Phase 5 — Free / Premium:** plans, daily limits, `requirePremium`, Premium filters, likes, boost, undo and practice locks, pricing page, demo upgrade, Stripe test mode (code ready, no keys set, never run against real Stripe), admin grant/revoke.
+- 2026-12-01 **Phase 6 — Chat and notifications:** Socket.io, conversations, read receipts, unread counts, notification bell, reminders, live refresh.
 
 **In progress**
 - Feature phases (stop after each for user testing): 1 photos · 2 structured skills + practice · 3 admin, reports, blocking · 4 swipe · 5 free/premium · 6 chat + notifications · 7 sessions, search, password reset/verification, badges.
@@ -187,3 +188,6 @@ Derived values (average rating, match score, user's requests) are **computed** i
 - 2026-12-01 — Every Premium lock is on the server (`requirePremium`, `consume`); the client only shows locks. `User.toJSON` lists public fields (PUBLIC_FIELDS): new private fields stay private by default.
 - 2026-12-01 — Swap matches are computed on the server (GET /api/matches, cards.js); the client keeps `calculateMatchScore` for profiles and the composer.
 - 2026-12-01 — Practice: Premium to see partners and send; anyone can accept, schedule and review. Days for limits are UTC.
+- 2026-12-01 — Socket.io only pushes; every change goes through the API (same login, CSRF and validation). Socket login: cookie + Origin check.
+- 2026-12-01 — client/package.json overrides `ws` (advisory GHSA-37g9-w4hg-h9qr); remove it once engine.io-client updates. Don't run `npm audit fix --force`: it downgrades Socket.io.
+- 2026-12-01 — Phone bar: Swipe, Matches, Chat, Requests, Sessions. Profile is the avatar, notifications the bell.

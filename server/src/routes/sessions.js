@@ -4,6 +4,8 @@ import ExchangeRequest from "../models/ExchangeRequest.js";
 import { HttpError, badRequest, requireId } from "../errors.js";
 import { checkSession, getTodayISO } from "../validation.js";
 import { getHiddenUserIds, requireVisible } from "../visibility.js";
+import { notify } from "../notify.js";
+import { dataChanged } from "../realtime.js";
 
 const router = Router();
 const partnerOf = (participants, userId) => participants.find((id) => id !== userId);
@@ -42,6 +44,9 @@ router.post("/", async (req, res) => {
     link: format === "online" ? link.trim() : null,
     status: "upcoming",
   });
+  const partnerId = partnerOf(session.participants, req.userId);
+  await notify(partnerId, "session_scheduled", { actorId: req.userId, date, time });
+  dataChanged(partnerId);
   res.status(201).json(session);
 });
 
@@ -57,6 +62,7 @@ router.patch("/:id", async (req, res) => {
 
   session.status = "completed";
   await session.save();
+  dataChanged(partnerOf(session.participants, req.userId));
   res.json(session);
 });
 

@@ -36,3 +36,4 @@ Parent: `App`. Children: `ProfileHeader`, `SwapSkills`, `StatusBadge`, `SkillLis
 - Props `skillOptions`, `practicePartners`: other users' profiles show "Practise with …" and Request practice when possible.
 - Others' profiles: Report user and Block (with a warning when `hasUpcomingSession`). Own profile: Settings (`onOpenSettings`). `isAdmin` hides edit, report and block.
 - `onUpgrade` (free users, own profile) shows See Premium.
+- `onOpenChat` (only when you may chat) shows Message.

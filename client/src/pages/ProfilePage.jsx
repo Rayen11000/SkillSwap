@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ArrowLeft, Flag, Pencil, Send, Settings, Sparkles, Users } from "lucide-react";
+import { ArrowLeft, Flag, MessageCircle, Pencil, Send, Settings, Sparkles, Users } from "lucide-react";
 import ProfileHeader from "../components/ProfileHeader.jsx";
 import SkillList from "../components/SkillList.jsx";
 import ReviewList from "../components/ReviewList.jsx";
@@ -14,7 +14,7 @@ import { getLatestRequestBetween, canRequestExchange } from "../utils/exchangeUt
 
 // Feature 1: shows any user's profile. On your own profile you can edit it; on someone else's you
 // see how your skills line up and can request a swap or a practice.
-function ProfilePage({ user, currentUser, users, skills, categories, skillOptions, practicePartners, reviews, requests, onSaveProfile, isAdmin, hasUpcomingSession, onOpenProfile, onRequest, onReport, onBlock, onOpenSettings, onUpgrade, onBack }) {
+function ProfilePage({ user, currentUser, users, skills, categories, skillOptions, practicePartners, reviews, requests, onSaveProfile, isAdmin, hasUpcomingSession, onOpenProfile, onRequest, onReport, onBlock, onOpenSettings, onUpgrade, onOpenChat, onBack }) {
   const isOwnProfile = user.id === currentUser.id;
   // A brand-new account has no skills yet, so its own profile opens straight in edit mode.
   const needsSkills = isOwnProfile && !isAdmin && (user.skillsToTeach.length === 0 || user.skillsToLearn.length === 0);
@@ -65,9 +65,15 @@ function ProfilePage({ user, currentUser, users, skills, categories, skillOption
         )}
       </>
     );
-  } else if (canRequest || canPractise) {
+  } else if (canRequest || canPractise || onOpenChat) {
     actions = (
       <>
+        {onOpenChat && (
+          <button type="button" className="btn btn--secondary" onClick={() => onOpenChat(user.id)}>
+            <MessageCircle aria-hidden="true" />
+            Message
+          </button>
+        )}
         {canRequest && (
           <button type="button" className="btn btn--primary" onClick={() => onRequest(user.id)}>
             <Send aria-hidden="true" />

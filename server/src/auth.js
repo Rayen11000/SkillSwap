@@ -5,6 +5,7 @@ import AuthSession from "./models/AuthSession.js";
 import User from "./models/User.js";
 import { HttpError } from "./errors.js";
 import { isPremium } from "./plans.js";
+import { disconnectSession } from "./realtime.js";
 
 const scryptAsync = promisify(scrypt);
 const COOKIE_NAME = "skillswap_session";
@@ -63,7 +64,12 @@ function readCookie(req, name) {
   const header = req.headers.cookie || "";
   for (const part of header.split(";")) {
     const [key, ...value] = part.trim().split("=");
-    if (key === name) return decodeURIComponent(value.join("="));
+    if (key !== name) continue;
+    try {
+      return decodeURIComponent(value.join("="));
+    } catch {
+      return null; // not a cookie this server made
+    }
   }
   return null;
 }
@@ -83,18 +89,27 @@ export async function startSession(res, userId) {
 
 export async function endSession(req, res) {
   const token = readCookie(req, COOKIE_NAME);
-  if (token) await AuthSession.deleteOne({ _id: hashToken(token) });
+  if (token) {
+    await AuthSession.deleteOne({ _id: hashToken(token) });
+    disconnectSession(hashToken(token));
+  }
   res.setHeader("Set-Cookie", `${COOKIE_NAME}=; ${cookieAttributes(0)}`);
 }
 
-// Returns the logged-in user, or null. A banned account counts as logged out.
-export async function getSessionUser(req) {
+// Returns { user, session } of the login cookie, or null. A banned account counts as logged out.
+// Works for API requests and for Socket.io connections.
+export async function getLogin(req) {
   const token = readCookie(req, COOKIE_NAME);
   if (!token) return null;
   const session = await AuthSession.findById(hashToken(token));
   if (!session || session.expiresAt < new Date()) return null;
   const user = await User.findById(session.userId);
-  return user && !user.banned ? user : null;
+  return user && !user.banned ? { user, session } : null;
+}
+
+export async function getSessionUser(req) {
+  const login = await getLogin(req);
+  return login ? login.user : null;
 }
 
 // Middleware for every data route: sets req.userId, req.userRole and req.isPremium or answers 401.

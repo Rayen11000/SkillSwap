@@ -19,4 +19,7 @@ const sessionSchema = new mongoose.Schema(
   schemaOptions
 );
 
+// Used to send reminders.
+sessionSchema.index({ status: 1, date: 1 });
+
 export default mongoose.model("Session", sessionSchema);

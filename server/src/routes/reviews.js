@@ -4,6 +4,8 @@ import Session from "../models/Session.js";
 import { HttpError, badRequest, requireId } from "../errors.js";
 import { checkReview } from "../validation.js";
 import { getHiddenUserIds, requireVisible } from "../visibility.js";
+import { notify } from "../notify.js";
+import { dataChanged } from "../realtime.js";
 
 const router = Router();
 
@@ -38,6 +40,8 @@ router.post("/", async (req, res) => {
     comment: comment.trim(),
     createdAt: new Date().toISOString(),
   });
+  await notify(review.revieweeId, "review", { actorId: req.userId });
+  dataChanged(review.revieweeId);
   res.status(201).json(review);
 });
 

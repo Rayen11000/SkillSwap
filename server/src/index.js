@@ -14,6 +14,10 @@ import swipeRoutes from "./routes/swipes.js";
 import planRoutes from "./routes/plan.js";
 import matchRoutes from "./routes/matches.js";
 import { handleWebhook } from "./billing.js";
+import chatRoutes from "./routes/chat.js";
+import notificationRoutes from "./routes/notifications.js";
+import { startRealtime } from "./realtime.js";
+import { startReminders } from "./reminders.js";
 import blockRoutes from "./routes/blocks.js";
 import adminRoutes from "./routes/admin.js";
 import { requireAuth, requireAdmin } from "./auth.js";
@@ -54,6 +58,8 @@ app.use("/api/practice", practiceRoutes);
 app.use("/api/requests", requestRoutes);
 app.use("/api/sessions", sessionRoutes);
 app.use("/api/reviews", reviewRoutes);
+app.use("/api/chat", chatRoutes);
+app.use("/api/notifications", notificationRoutes);
 app.use("/api/plan", planRoutes);
 app.use("/api/matches", matchRoutes);
 app.use("/api/swipes", swipeRoutes);
@@ -96,4 +102,6 @@ if (await User.collection.findOne(hasOldSkills)) {
   process.exit(1);
 }
 const port = Number(process.env.PORT) || 4000;
-app.listen(port, () => console.log(`✔ SkillSwap API running on http://localhost:${port}`));
+const server = app.listen(port, () => console.log(`✔ SkillSwap API running on http://localhost:${port}`));
+startRealtime(server);
+startReminders();

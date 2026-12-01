@@ -17,6 +17,9 @@ import AdminLog from "./models/AdminLog.js";
 import Swipe from "./models/Swipe.js";
 import DailyUsage from "./models/DailyUsage.js";
 import StripeEvent from "./models/StripeEvent.js";
+import Conversation from "./models/Conversation.js";
+import Message from "./models/Message.js";
+import Notification from "./models/Notification.js";
 import { hashPassword } from "./auth.js";
 import {
   skillCategories,
@@ -29,6 +32,9 @@ import {
   blocks,
   adminLogs,
   swipes,
+  conversations,
+  messages,
+  notifications,
 } from "../../client/src/data.js";
 
 const withMongoId = (items) => items.map(({ id, ...rest }) => ({ _id: id, ...rest }));
@@ -61,6 +67,9 @@ const collections = [
   [Block, withMongoId(blocks)],
   [AdminLog, withMongoId(adminLogs)],
   [Swipe, withMongoId(swipes)],
+  [Conversation, withMongoId(conversations)],
+  [Message, withMongoId(messages)],
+  [Notification, withMongoId(notifications)],
   [DailyUsage, []],
   [StripeEvent, []],
   [AuthSession, []],

@@ -1,10 +1,10 @@
 import { motion } from "framer-motion";
-import { Send } from "lucide-react";
+import { MessageCircle, Send } from "lucide-react";
 import Avatar from "./Avatar.jsx";
 import SwapSkills from "./SwapSkills.jsx";
 
 // "It's a match!": shown when both people swiped right on each other.
-function MatchScreen({ card, currentUser, skills, onSendRequest, onKeepSwiping }) {
+function MatchScreen({ card, currentUser, skills, onSendRequest, onMessage, onKeepSwiping }) {
   const { user, theyTeachMe, iTeachThem } = card;
   const firstName = user.name.split(" ")[0];
 
@@ -27,6 +27,10 @@ function MatchScreen({ card, currentUser, skills, onSendRequest, onKeepSwiping }
       <div className="btn-row match-screen__actions">
         <button type="button" className="btn btn--secondary" onClick={onKeepSwiping}>
           Keep swiping
+        </button>
+        <button type="button" className="btn btn--secondary" onClick={() => onMessage(user.id)}>
+          <MessageCircle aria-hidden="true" />
+          Message
         </button>
         <button type="button" className="btn btn--primary" onClick={() => onSendRequest(user.id)}>
           <Send aria-hidden="true" />

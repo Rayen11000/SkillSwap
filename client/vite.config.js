@@ -10,6 +10,7 @@ export default defineConfig({
     proxy: {
       "/api": { target: "http://localhost:4000", xfwd: true },
       "/uploads": "http://localhost:4000",
+      "/socket.io": { target: "http://localhost:4000", ws: true, xfwd: true },
     },
   },
 });

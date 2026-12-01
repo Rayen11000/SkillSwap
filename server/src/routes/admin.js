@@ -13,6 +13,8 @@ import { REPORT_STATUSES } from "../constants.js";
 import { deleteAvatar } from "../storage.js";
 import { DAY, PREMIUM_DAYS, isPremium } from "../plans.js";
 import { cancelSubscriptionNow } from "../billing.js";
+import { notify } from "../notify.js";
+import { dataChanged, disconnectUser } from "../realtime.js";
 
 const router = Router();
 const PAGE_SIZE = 20;
@@ -90,7 +92,10 @@ router.patch("/users/:id", async (req, res) => {
     { banned }
   );
   if (changed.modifiedCount === 0) throw new HttpError(409, banned ? "This user is already banned." : "This user isn't banned.");
-  if (banned) await AuthSession.deleteMany({ userId: user._id });
+  if (banned) {
+    await AuthSession.deleteMany({ userId: user._id });
+    disconnectUser(user._id);
+  }
   await log(req, banned ? "user.ban" : "user.unban", user._id, reason.trim());
   res.json({ ...brief(user), banned });
 });
@@ -116,6 +121,7 @@ router.patch("/users/:id/plan", async (req, res) => {
     });
   }
   await user.save();
+  dataChanged(user._id);
   await log(req, premium ? "user.grant-premium" : "user.revoke-premium", user._id, premium ? `${PREMIUM_DAYS} days` : "");
   res.json({ premium: isPremium(user), premiumUntil: user.premiumUntil });
 });
@@ -163,6 +169,7 @@ router.patch("/reports/:id", async (req, res) => {
     { status, closedBy: req.userId, closedAt: new Date().toISOString() }
   );
   if (closed.modifiedCount === 0) throw new HttpError(409, "This report is already closed.");
+  await notify(report.reporterId, "report_reviewed");
   await log(req, `report.${status}`, report._id, `Report about ${report.reportedId} (${report.reason})`);
   res.json({ ok: true });
 });
