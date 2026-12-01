@@ -51,5 +51,5 @@ for (const [Model, docs] of collections) {
 }
 
 console.log("✔ Database seeded");
-console.log(`  Demo logins: any email from client/src/data.js (e.g. ${users[0].email}) with password "${seedPassword}"`);
+console.log(`  Demo logins: any email from client/src/data.js (e.g. ${users[0].email}) with the SEED_PASSWORD from server/.env`);
 await mongoose.disconnect();

@@ -171,3 +171,5 @@ Derived values (average rating, match score, user's requests) are **computed** i
 - 2026-12-01 — Skill level and language belong to the user's entry, not the catalogue. Swap: language and level only affect ranking (`fit`). Practice: same language required, level same or adjacent, computed on the server.
 - 2026-12-01 — One open request per pair per type. The session type is copied from its request, never sent by the client.
 - 2026-12-01 — `npm run seed` refuses databases not ending in _dev/_test; the server refuses unmigrated data.
+- 2026-12-01 — Passwords: scrypt N=32768 r=8 p=3, cost stored in the hash, old hashes upgraded at next login. Every token given to a user (cookie, later reset / verification links) comes from `createToken()` and only `hashToken()` is stored.
+- 2026-12-01 — Never print or return passwords, hashes or tokens (logs, seed output, API, admin routes).

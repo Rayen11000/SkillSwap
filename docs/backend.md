@@ -47,7 +47,7 @@ Production-style: `cd client && npm run build`, then `cd server && npm start` se
 
 ## How login works
 
-- **Sign up** stores the user with a `passwordHash` (scrypt + random salt, never the password itself). Emails are unique and stored lowercase.
+- **Sign up** stores the user with a `passwordHash` (scrypt N=32768 r=8 p=3 + random salt, never the password itself; older hashes are upgraded at the next login). Emails are unique and stored lowercase.
 - **Log in** checks the password and creates an `AuthSession` row. The browser gets a random token in an `HttpOnly; SameSite=Lax` cookie (`skillswap_session`, 30 days). The database only stores a SHA-256 hash of the token; MongoDB deletes expired rows itself (TTL index).
 - Every data route goes through `requireAuth`, which turns the cookie into `req.userId`. No cookie or an expired one → 401, and the site shows the login screen.
 - **Log out** deletes the session row and clears the cookie.

@@ -5,6 +5,7 @@ import { checkSignup } from "../validation.js";
 import {
   hashPassword,
   verifyPassword,
+  needsRehash,
   startSession,
   endSession,
   getSessionUserId,
@@ -71,11 +72,17 @@ router.post("/login", async (req, res) => {
 
   const user = await User.findOne({ email: normalizedEmail }).select("+passwordHash");
   // Same message whether the email or the password is wrong, so nobody can probe which emails exist.
-  if (!user || !(await verifyPassword(password, user.passwordHash))) {
+  const passwordOk = await verifyPassword(password, user ? user.passwordHash : null);
+  if (!user || !passwordOk) {
     recordLoginFailure(attemptKey);
     throw new HttpError(401, "Email or password is incorrect.");
   }
   clearLoginFailures(attemptKey);
+  if (needsRehash(user.passwordHash)) {
+    // Matching the old hash means a password changed meanwhile is never overwritten.
+    const upgraded = await hashPassword(password);
+    await User.updateOne({ _id: user._id, passwordHash: user.passwordHash }, { passwordHash: upgraded });
+  }
   await startSession(res, user._id);
   res.json({ user: accountJson(user) });
 });

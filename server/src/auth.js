@@ -8,22 +8,54 @@ const scryptAsync = promisify(scrypt);
 const COOKIE_NAME = "skillswap_session";
 const SESSION_DAYS = 30;
 
-// "salt:hash" in hex. scrypt is slow on purpose, which makes guessing passwords expensive.
+// scrypt cost, at the OWASP-recommended strength: N = CPU/memory cost, r = block size, p = passes (32 MB of memory).
+// To strengthen it later, change these numbers: older hashes are upgraded at each user's next login.
+const COST = { N: 32768, r: 8, p: 3 };
+// Accounts from before the cost was stored in the hash ("salt:hash") used Node's defaults.
+const LEGACY_COST = { N: 16384, r: 8, p: 1 };
+const KEY_LENGTH = 64;
+
+const derive = (password, salt, length, { N, r, p }) => scryptAsync(password, salt, length, { N, r, p, maxmem: 256 * N * r });
+
+// "scrypt:N:r:p:salt:hash". scrypt is slow on purpose, which makes guessing passwords from a leaked database expensive.
 export async function hashPassword(password) {
   const salt = randomBytes(16).toString("hex");
-  const hash = await scryptAsync(password, salt, 64);
-  return `${salt}:${hash.toString("hex")}`;
+  const hash = await derive(password, salt, KEY_LENGTH, COST);
+  return `scrypt:${COST.N}:${COST.r}:${COST.p}:${salt}:${hash.toString("hex")}`;
+}
+
+function parseHash(stored) {
+  const parts = (stored || "").split(":");
+  if (parts.length === 2) return { cost: LEGACY_COST, salt: parts[0], hashHex: parts[1] };
+  if (parts.length === 6 && parts[0] === "scrypt") {
+    return { cost: { N: Number(parts[1]), r: Number(parts[2]), p: Number(parts[3]) }, salt: parts[4], hashHex: parts[5] };
+  }
+  return null;
 }
 
 export async function verifyPassword(password, stored) {
-  const [salt, hashHex] = (stored || "").split(":");
-  if (!salt || !hashHex) return false;
-  const expected = Buffer.from(hashHex, "hex");
-  const actual = await scryptAsync(password, salt, expected.length);
+  const parsed = parseHash(stored);
+  if (!parsed || !parsed.salt || !parsed.hashHex) {
+    // Unknown account: spend the same time anyway, so response times don't reveal which emails exist.
+    await derive(password, "no-such-account", KEY_LENGTH, COST);
+    return false;
+  }
+  const expected = Buffer.from(parsed.hashHex, "hex");
+  if (expected.length !== KEY_LENGTH) return false;
+  const actual = await derive(password, parsed.salt, KEY_LENGTH, parsed.cost);
   return timingSafeEqual(expected, actual);
 }
 
-const hashToken = (token) => createHash("sha256").update(token).digest("hex");
+// True when the hash was made with a different cost than today's.
+export function needsRehash(stored) {
+  const parsed = parseHash(stored);
+  return !parsed || parsed.cost.N !== COST.N || parsed.cost.r !== COST.r || parsed.cost.p !== COST.p;
+}
+
+// Random secrets given to users (login cookies; later password-reset and email-verification links).
+// Only hashToken(token) may be stored in the database, so a leak doesn't give away working tokens.
+export const createToken = () => randomBytes(32).toString("base64url");
+export const hashToken = (token) => createHash("sha256").update(token).digest("hex");
 
 function readCookie(req, name) {
   const header = req.headers.cookie || "";
@@ -41,7 +73,7 @@ function cookieAttributes(maxAgeSeconds) {
 
 // Creates a login session and sets the cookie. The browser can't read the cookie from JavaScript (HttpOnly).
 export async function startSession(res, userId) {
-  const token = randomBytes(32).toString("base64url");
+  const token = createToken();
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
   await AuthSession.create({ _id: hashToken(token), userId, expiresAt });
   res.setHeader("Set-Cookie", `${COOKIE_NAME}=${token}; ${cookieAttributes(SESSION_DAYS * 24 * 60 * 60)}`);
