@@ -174,7 +174,8 @@ router.get("/log", async (req, res) => {
       targetId: entry.targetId,
       details: entry.details,
       createdAt: entry.createdAt,
-      admin: briefOf(entry.adminId),
+      // "cli" is the make-admin command.
+      admin: entry.adminId === "cli" ? { id: "cli", name: "Command line" } : briefOf(entry.adminId),
       target: briefOf(entry.targetId),
     })),
   });

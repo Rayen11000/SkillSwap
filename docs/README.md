@@ -9,6 +9,20 @@
   - `matchUtils.js` — `calculateMatchScore`, `getMatchesForUser`, `filterMatchesByCategory`
   - `exchangeUtils.js` — requests, sessions, reviews, today's date, request/session/review validation
 
+## Making someone an admin
+
+Signing up never creates an admin. To promote an existing user, on any database (production included):
+
+```bash
+cd server
+npm run make-admin -- someone@email.com
+```
+
+- It uses the database in `server/.env` (`DB_NAME`, or the name in `MONGODB_URI`) and shows its name, the user and what changes.
+- Nothing happens until you type `yes`. It refuses unknown, banned or already-admin accounts.
+- The change is saved in the admin log (Admin page, Log tab) as "Command line".
+- Admins don't take part in swaps: they disappear from matches, and their requests and sessions are hidden from partners. Use a separate account for admin work.
+
 ## Component index
 
 | Component | File | Description |

@@ -41,6 +41,7 @@ Production-style: `cd client && npm run build`, then `cd server && npm start` se
 - `src/storage.js` — saves and deletes photo files in `server/uploads/avatars/` (git-ignored). The only file to change for Cloudinary.
 - `src/constants.js` — languages, levels, request types. `src/matching.js` — practice rules.
 - `src/migrateSkills.js` — moves old data to structured skills. `npm run migrate:skills` is a dry run; add `-- --apply` to change data. The server refuses to start on unmigrated data.
+- `src/makeAdmin.js` — `npm run make-admin -- email` promotes a user to admin (see docs/README.md).
 - `src/models/` — `Category`, `Skill`, `User`, `ExchangeRequest`, `Session`, `Review`, `AuthSession`. `_id` is our string id (`u1`, `r3`, …); JSON output renames it to `id`, so responses have the same shape as `data.js`.
 - `src/routes/` — one file per resource.
 - `src/validation.js` — server-side copies of the client validators (the server never trusts the browser).

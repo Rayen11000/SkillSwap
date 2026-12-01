@@ -178,3 +178,4 @@ Derived values (average rating, match score, user's requests) are **computed** i
 - 2026-12-01 — Ids from request bodies must pass `requireId` (text only): `findById({ $ne: 1 })` runs as an operator.
 - 2026-12-01 — Admin quick access works only from this computer; Vite sends `X-Forwarded-For` (xfwd) so LAN visitors don't look local.
 - 2026-12-01 — AdminPage keeps its own paged lists and gets API functions from App (exception to "data in App state").
+- 2026-12-01 — Admins are created by the seed (development) or `npm run make-admin -- email` (any database; asks first, logs as "cli", uses raw collections so it never creates indexes).
