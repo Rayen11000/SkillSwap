@@ -3,12 +3,17 @@
 // Login is a cookie the browser sends automatically; errors carry the HTTP status (401 = logged out).
 
 async function call(path, method = "GET", body) {
+  // FormData (a photo upload) sets its own Content-Type; the server checks the custom header instead of JSON.
+  const isForm = body instanceof FormData;
+  let headers;
+  if (isForm) headers = { "X-Requested-With": "SkillSwap" };
+  else if (body) headers = { "Content-Type": "application/json" };
   let response;
   try {
     response = await fetch(`/api${path}`, {
       method,
-      headers: body ? { "Content-Type": "application/json" } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
+      headers,
+      body: isForm ? body : body && JSON.stringify(body),
     });
   } catch {
     throw Object.assign(new Error("Can't reach the server. Check your connection and try again."), { status: 0 });
@@ -53,6 +58,11 @@ export async function loadAll() {
 }
 
 export const updateUser = (user) => call(`/users/${user.id}`, "PUT", user);
+export function uploadPhoto(userId, file) {
+  const form = new FormData();
+  form.append("photo", file);
+  return call(`/users/${userId}/photo`, "POST", form);
+}
 export const createRequest = (draft) => call("/requests", "POST", draft);
 export const respondToRequest = (requestId, status) => call(`/requests/${requestId}`, "PATCH", { status });
 export const createSession = (draft) => call("/sessions", "POST", draft);

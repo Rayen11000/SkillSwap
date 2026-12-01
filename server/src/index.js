@@ -9,6 +9,7 @@ import sessionRoutes from "./routes/sessions.js";
 import reviewRoutes from "./routes/reviews.js";
 import authRoutes from "./routes/auth.js";
 import { requireAuth } from "./auth.js";
+import { UPLOADS_DIR } from "./storage.js";
 
 const app = express();
 app.set("trust proxy", "loopback");
@@ -16,8 +17,16 @@ app.use(express.json({ limit: "100kb" }));
 
 // Changes must be sent as JSON. Browsers can't send cross-site JSON with cookies without
 // asking first, so together with the SameSite cookie this blocks forged requests (CSRF).
+// Photo uploads can't be JSON, so that one route needs a custom header instead: browsers also
+// ask first before sending one cross-site, and this server never says yes.
+const PHOTO_PATH = /^\/users\/[^/]+\/photo\/?$/;
 app.use("/api", (req, res, next) => {
-  if (req.method !== "GET" && !req.is("application/json")) {
+  const isPhotoUpload =
+    req.method === "POST" &&
+    PHOTO_PATH.test(req.path) &&
+    req.is("multipart/form-data") &&
+    req.get("X-Requested-With") === "SkillSwap";
+  if (req.method !== "GET" && !isPhotoUpload && !req.is("application/json")) {
     return res.status(415).json({ error: "Send requests as JSON." });
   }
   next();
@@ -34,6 +43,14 @@ app.use("/api/requests", requestRoutes);
 app.use("/api/sessions", sessionRoutes);
 app.use("/api/reviews", reviewRoutes);
 app.use("/api", (req, res) => res.status(404).json({ error: "Not found." }));
+
+// Uploaded photos. Public, like any profile picture link.
+app.use("/uploads", express.static(UPLOADS_DIR, {
+  index: false,
+  maxAge: "7d",
+  setHeaders: (res) => res.setHeader("X-Content-Type-Options", "nosniff"),
+}));
+app.use("/uploads", (req, res) => res.status(404).json({ error: "Not found." }));
 
 // In production, serve the built React app (client/dist) from the same server.
 const clientDist = fileURLToPath(new URL("../../client/dist", import.meta.url));

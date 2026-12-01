@@ -1,5 +1,5 @@
 import { useState } from "react";
-import Avatar from "./Avatar.jsx";
+import PhotoField from "./PhotoField.jsx";
 import SkillPicker from "./SkillPicker.jsx";
 import { validateProfile } from "../utils/userUtils.js";
 
@@ -13,25 +13,30 @@ function ProfileEditForm({ user, skills, categories, onSave, onCancel }) {
     skillsToTeach: user.skillsToTeach,
     skillsToLearn: user.skillsToLearn,
   });
+  const [photoFile, setPhotoFile] = useState(null);
   const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
 
   function updateField(field, value) {
     setDraft({ ...draft, [field]: value });
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     const found = validateProfile(draft);
     setErrors(found);
     if (Object.keys(found).length > 0) return;
-    onSave({
+    setSaving(true);
+    const updated = {
       ...user,
       ...draft,
       name: draft.name.trim(),
       bio: draft.bio.trim(),
       photo: draft.photo.trim(),
       location: draft.location.trim(),
-    });
+    };
+    await onSave(updated, photoFile);
+    setSaving(false);
   }
 
   return (
@@ -63,26 +68,15 @@ function ProfileEditForm({ user, skills, categories, onSave, onCancel }) {
         </div>
       </div>
 
-      <div className="photo-field">
-        <Avatar src={draft.photo} name={draft.name} size="md" />
-        <div className="field">
-          <label className="field__label" htmlFor="photo">Photo link</label>
-          <input
-            id="photo"
-            className="input"
-            type="url"
-            value={draft.photo}
-            placeholder="https://"
-            aria-invalid={errors.photo ? "true" : undefined}
-            onChange={(e) => updateField("photo", e.target.value)}
-          />
-          {errors.photo ? (
-            <p className="field__error">{errors.photo}</p>
-          ) : (
-            <span className="field__hint">Leave empty to show your initials.</span>
-          )}
-        </div>
-      </div>
+      <PhotoField
+        photo={draft.photo}
+        file={photoFile}
+        name={draft.name}
+        error={errors.photo}
+        onPhotoChange={(photo) => updateField("photo", photo)}
+        onFileChange={setPhotoFile}
+        allowLink
+      />
 
       <div className="field">
         <label className="field__label" htmlFor="bio">Bio</label>
@@ -128,8 +122,8 @@ function ProfileEditForm({ user, skills, categories, onSave, onCancel }) {
         <button type="button" className="btn btn--secondary" onClick={onCancel}>
           Cancel
         </button>
-        <button type="submit" className="btn btn--primary">
-          Save profile
+        <button type="submit" className="btn btn--primary" disabled={saving}>
+          {saving ? "Saving…" : "Save profile"}
         </button>
       </div>
     </form>

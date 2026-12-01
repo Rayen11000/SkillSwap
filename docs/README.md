@@ -21,6 +21,7 @@
 | ProfilePage | [ProfilePage.md](components/ProfilePage.md) | Page: any user's profile; edit mode on your own, swap card + request on others |
 | ProfileHeader | [ProfileHeader.md](components/ProfileHeader.md) | Profile summary card: photo, name, rating, location, counts, action slot |
 | ProfileEditForm | [ProfileEditForm.md](components/ProfileEditForm.md) | Draft-based form to edit profile details and skills |
+| PhotoField | [PhotoField.md](components/PhotoField.md) | Choose, preview, change or remove a profile photo (upload or link) |
 | SkillPicker | [SkillPicker.md](components/SkillPicker.md) | Toggle skills grouped by category, blocking ones in the other list |
 | SkillList | [SkillList.md](components/SkillList.md) | Read-only titled list of skill chips |
 | SkillChip | [SkillChip.md](components/SkillChip.md) | One skill tag (teach = solid, learn = dashed), optionally a toggle |

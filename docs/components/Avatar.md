@@ -6,7 +6,7 @@ Round user photo with a 1px ring, decorative (the name always appears next to it
 ## Props
 | Name | Type | Description |
 |---|---|---|
-| `src` | string | Photo URL (may be empty) |
+| `src` | string | Photo link, uploaded path or preview URL (may be empty) |
 | `name` | string | Used for the initials fallback |
 | `size` | `"sm" \| "md" \| "lg"` | 32 / 48 / 96px. Default `"md"` |
 
@@ -20,7 +20,7 @@ Round user photo with a 1px ring, decorative (the name always appears next to it
 None.
 
 ## Parent and children
-Parents: `NavBar`, `ProfileHeader`, `ReviewList`, `ProfileEditForm`, `MatchCard`, `RequestPage`, `RequestRow`, `SessionScheduler`, `SessionCard`, `SessionsPage`, `HomePage`. Children: none.
+Parents: `NavBar`, `ProfileHeader`, `ReviewList`, `PhotoField`, `AuthPage`, `MatchCard`, `RequestPage`, `RequestRow`, `SessionScheduler`, `SessionCard`, `SessionsPage`, `HomePage`. Children: none.
 
 ## Notes / future backend changes
-- Later: photos uploaded to storage; `src` becomes the stored file URL.
+- Uploaded photos are paths like `/uploads/avatars/u1-1764590000000.webp` (forwarded by Vite in dev).

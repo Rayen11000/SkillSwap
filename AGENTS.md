@@ -69,15 +69,17 @@ skillswap/
         ├── index.js          (Express app)
         ├── db.js             (Mongo connection)
         ├── auth.js           (passwords, sessions, requireAuth)
+        ├── upload.js         (Multer + sharp)
+        ├── storage.js        (photo files; swap for Cloudinary here)
         ├── models/           (Mongoose schemas)
         ├── routes/           (one file per resource)
         ├── validation.js
         └── seed.js
 ```
 
-Run (two terminals): `cd server && npm run dev` (API, :4000) and `cd client && npm run dev` (http://localhost:5173, proxies `/api` to :4000). First time: `cd server && npm install && npm run seed`.
+Run (two terminals): `cd server && npm run dev` (API, :4000) and `cd client && npm run dev` (http://localhost:5173, proxies `/api` to :4000). First time: `npm install` in both folders. `npm run seed` wipes the database in `MONGODB_URI`.
 Client libraries: react, react-dom, lucide-react (icons); dev: vite, @vitejs/plugin-react. No router, no state library.
-Server libraries: express, mongoose. Env loaded with Node's `--env-file-if-exists` (no dotenv).
+Server libraries: express, mongoose, multer, sharp. Env loaded with Node's `--env-file-if-exists` (no dotenv).
 
 ## Data shape (MongoDB collections = `client/src/data.js` exports)
 
@@ -86,7 +88,7 @@ All ids are strings (stored as Mongo `_id`, returned as `id`); dates are ISO str
 - `currentUserId`: string — the demo account used by Quick access (`"u1"`). The real logged-in user comes from `GET /api/auth/me`.
 - `skillCategories`: string[] — Languages, Music, Tech, Creative, Cooking, Fitness, Business.
 - `skills`: `{ id, name, category }` — 20 skills. Later: `GET /api/skills`.
-- `users`: `{ id, name, email (private, demo login), bio, photo (URL), skillsToTeach: skillId[], skillsToLearn: skillId[], location, joinedAt }` — 11 users (u1 = Quick access account, 8 mutual matches for u1). In the DB users also have `passwordHash` (seed: `SEED_PASSWORD`); the API never returns `email` or `passwordHash` except your own email from `/api/auth/me`.
+- `users`: `{ id, name, email (private, demo login), bio, photo (link or `/uploads/avatars/<userId>-<timestamp>.webp`), skillsToTeach: skillId[], skillsToLearn: skillId[], location, joinedAt }` — 11 users (u1 = Quick access account, 8 mutual matches for u1). In the DB users also have `passwordHash` (seed: `SEED_PASSWORD`); the API never returns `email` or `passwordHash` except your own email from `/api/auth/me`.
 - `exchangeRequests`: `{ id, fromUserId, toUserId, skillOffered, skillWanted, message, status: "pending"|"accepted"|"rejected", createdAt }` — 7 requests. `skillOffered` is what the sender teaches; `skillWanted` is what the sender wants to learn. Later: `GET/POST/PATCH /api/requests`.
 - `sessions`: `{ id, requestId, participants: userId[], date "YYYY-MM-DD", time "HH:MM", format: "online"|"in-person", location (in-person) | null, link (online) | null, status: "upcoming"|"completed" }` — 7 sessions. Later: `/api/sessions`.
 - `reviews`: `{ id, sessionId, reviewerId, revieweeId, rating 1–5, comment, createdAt }` — 7 reviews. Later: `/api/reviews`.
@@ -112,8 +114,11 @@ Derived values (average rating, match score, user's requests) are **computed** i
 
 - 2026-12-01: cleaned the project (removed macOS metadata, Chrome screenshot cache, old build), fixed the Atlas connection on Windows, profile/review forms keep their text when saving fails, non-string ids return 400.
 
+- 2026-12-01 **Phase 1 — Photo upload:** PhotoField (sign-up + profile), `POST /api/users/:id/photo`, Multer + sharp, `storage.js`.
+
 **In progress**
-- User needs to re-run `npm run seed` on Atlas so demo users get emails and passwords.
+- Feature phases (stop after each for user testing): 1 photos · 2 structured skills + practice · 3 admin, reports, blocking · 4 swipe · 5 free/premium · 6 chat + notifications · 7 sessions, search, password reset/verification, badges.
+- The 11 demo users on Atlas `skillswap` have no email/password yet. NEVER seed that database: it holds real accounts. Use `skillswap_dev` (same cluster) from Phase 2; ask before changing `skillswap`.
 
 **Next (ideas, not started)**
 - Edit / cancel a scheduled session; propose-and-confirm times between both users.
@@ -159,3 +164,6 @@ Derived values (average rating, match score, user's requests) are **computed** i
 - 2026-11-26 — Guests see AuthPage (pitch + form) instead of the landing page, because every data route needs a login.
 - 2026-12-01 — `db.js` retries with public DNS (1.1.1.1, 8.8.8.8) only when Node's SRV/TXT lookup is refused: on some Windows PCs Node sees only 127.0.0.1 as its DNS server.
 - 2026-12-01 — `onSaveProfile` and `onSubmitReview` resolve to true/false; forms close only on true.
+- 2026-12-01 — Photos: held in memory, rebuilt by sharp, only then written to disk. Clients can't set an `/uploads` path themselves; files are deleted only when the name starts with the owner's id.
+- 2026-12-01 — The JSON-only CSRF guard has one exception: the photo route, which needs `X-Requested-With: SkillSwap`.
+- 2026-12-01 — Git repo in `skillswap/`, one commit per phase.

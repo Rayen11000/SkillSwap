@@ -13,7 +13,7 @@ Page showing any user's profile. Own profile: edit mode. A brand-new account (no
 | `categories` | string[] | Skill categories |
 | `reviews` | review[] | All reviews |
 | `requests` | request[] | All requests (for status / can request) |
-| `onSaveProfile` | `(user) => Promise<boolean>` | Save edits; the form closes only on `true` |
+| `onSaveProfile` | `(user, photoFile) => Promise<boolean>` | Save edits; the form closes only on `true` |
 | `onOpenProfile` | `(userId) => void` | Open another profile |
 | `onRequest` | `(userId) => void` | Open the request composer |
 | `onBack` | `() => void` | Return to the previous page |

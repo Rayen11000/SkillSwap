@@ -53,12 +53,27 @@ export function formatDate(isoString) {
   return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
+const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+
+// Returns a message when a chosen photo can't be uploaded, or null (same rules as server/src/upload.js).
+export function validatePhotoFile(file) {
+  if (!PHOTO_TYPES.includes(file.type) || !/\.(jpe?g|png|webp)$/i.test(file.name)) return "Use a JPG, PNG or WebP image.";
+  if (file.size > MAX_PHOTO_BYTES) return "Use an image under 5 MB.";
+  return null;
+}
+
+// True for photos stored by the server (not links to other sites).
+export function isUploadedPhoto(photo) {
+  return photo.startsWith("/uploads/");
+}
+
 // Returns { field: message } for invalid fields; empty object when valid.
 export function validateProfile(profile) {
   const errors = {};
   if (!profile.name.trim()) errors.name = "Add your name so partners know who you are.";
   if (profile.bio.length > 280) errors.bio = "Keep your bio under 280 characters.";
-  if (profile.photo && !/^https?:\/\/\S+$/.test(profile.photo.trim())) {
+  if (profile.photo && !isUploadedPhoto(profile.photo) && !/^https?:\/\/\S+$/.test(profile.photo.trim())) {
     errors.photo = "Use a full image link starting with http:// or https://.";
   }
   if (profile.skillsToTeach.length === 0) errors.skillsToTeach = "Pick at least one skill you can teach.";

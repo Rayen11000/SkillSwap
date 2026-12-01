@@ -34,6 +34,7 @@ Parent: `main.jsx`. Children: `AuthPage`, `NavBar`, `HomePage`, `ProfilePage`, `
 - State-based navigation (React Router's API is hooks, which the rules forbid).
 - Accounts: `handleLogIn` POST /api/auth/login · `handleSignUp` POST /api/auth/signup · `handleQuickLogIn` POST /api/auth/quick · `handleLogOut` POST /api/auth/logout. The first three return promises so AuthPage can show errors. `leaveApp()` clears the user's data and returns to AuthPage (also on any 401, e.g. an expired login).
 - A new account without skills lands on its own profile (edit mode) instead of the home page.
-- Handler → endpoint: `handleSaveProfile` PUT /api/users/:id · `handleSendRequest` POST /api/requests · `handleRespondToRequest` PATCH /api/requests/:id · `handleScheduleSession` POST /api/sessions · `handleCompleteSession` PATCH /api/sessions/:id · `handleSubmitReview` POST /api/reviews. See `docs/backend.md`.
+- Handler → endpoint: `handleSaveProfile` PUT /api/users/:id (+ POST /api/users/:id/photo) · `handleSendRequest` POST /api/requests · `handleRespondToRequest` PATCH /api/requests/:id · `handleScheduleSession` POST /api/sessions · `handleCompleteSession` PATCH /api/sessions/:id · `handleSubmitReview` POST /api/reviews. See `docs/backend.md`.
 - State is updated only after the server confirms, using the record it returns (server ids, server timestamps).
-- Child forms close as before even if the server rejects a save; the error shows in the Toast. Server rules mirror the client validators, so this is rare.
+- Profile and review forms close only when the save succeeded; errors show in the Toast.
+- Sign-up creates the account first, then uploads the photo; a failed photo never blocks the account.

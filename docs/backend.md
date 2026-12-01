@@ -35,6 +35,8 @@ Production-style: `cd client && npm run build`, then `cd server && npm start` se
 - `src/index.js` — Express app, routes, error handler, serves `client/dist` when built.
 - `src/db.js` — connects with Mongoose; prints a clear message if the URL is missing or wrong. Retries with public DNS if the Atlas lookup is refused (Windows).
 - `src/auth.js` — password hashing (scrypt), login sessions, the `requireAuth` middleware, failed-login limiter.
+- `src/upload.js` — Multer (memory only) + sharp: checks and rebuilds uploaded photos.
+- `src/storage.js` — saves and deletes photo files in `server/uploads/avatars/` (git-ignored). The only file to change for Cloudinary.
 - `src/models/` — `Category`, `Skill`, `User`, `ExchangeRequest`, `Session`, `Review`, `AuthSession`. `_id` is our string id (`u1`, `r3`, …); JSON output renames it to `id`, so responses have the same shape as `data.js`.
 - `src/routes/` — one file per resource.
 - `src/validation.js` — server-side copies of the client validators (the server never trusts the browser).
@@ -47,7 +49,8 @@ Production-style: `cd client && npm run build`, then `cd server && npm start` se
 - Every data route goes through `requireAuth`, which turns the cookie into `req.userId`. No cookie or an expired one → 401, and the site shows the login screen.
 - **Log out** deletes the session row and clears the cookie.
 - Private fields: `email` and `passwordHash` are stripped from every user in API responses; only `/api/auth/me` returns your own email.
-- Protection: same error for unknown email / wrong password; 10 failed logins per IP + email per 15 minutes → 429; non-GET API requests must be JSON (with the SameSite cookie this blocks cross-site forged requests).
+- Protection: same error for unknown email / wrong password; 10 failed logins per IP + email per 15 minutes → 429; non-GET API requests must be JSON (with the SameSite cookie this blocks cross-site forged requests). Photo uploads are multipart and need the `X-Requested-With` header instead.
+- Uploaded photos are public at `/uploads/avatars/...` to anyone with the link. Many hosts erase local files on redeploy: use a persistent disk or Cloudinary there.
 
 ## Endpoints
 
@@ -64,7 +67,8 @@ All errors are `{ "error": "message" }` with a 400 / 401 / 403 / 404 / 409 / 415
 | GET | `/api/categories` | | category names in display order |
 | GET | `/api/skills` | | all skills |
 | GET | `/api/users` | | all users |
-| PUT | `/api/users/:id` | name, bio, photo, location, skillsToTeach, skillsToLearn | own profile only; same rules as `validateProfile`; no skill in both lists |
+| PUT | `/api/users/:id` | name, bio, photo, location, skillsToTeach, skillsToLearn | own profile only; same rules as `validateProfile`; no skill in both lists; `photo` is empty, an http(s) link, or your unchanged uploaded path |
+| POST | `/api/users/:id/photo` | multipart, one file in `photo`, header `X-Requested-With: SkillSwap` | own profile only; jpg/png/webp (type, extension and real content checked); max 5 MB; saved as 400×400 webp; deletes the old upload |
 | GET | `/api/requests` | | requests the current user sent or received |
 | POST | `/api/requests` | toUserId, skillOffered, skillWanted, message | skills must line up both ways; message 1–300; no pending/accepted request between the pair |
 | PATCH | `/api/requests/:id` | status: accepted \| rejected | receiver only; request must be pending |

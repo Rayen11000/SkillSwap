@@ -8,12 +8,13 @@ The screen shown when nobody is logged in. Left: the SkillSwap pitch and three s
 |---|---|---|
 | `quickLogin` | `{ name, photo } \| null` | Demo account for Quick access; `null` hides the button (from `GET /api/auth/options`) |
 | `onLogIn` | `({ email, password }) => Promise` | Log in; a rejected promise's message is shown on the form |
-| `onSignUp` | `({ name, email, password }) => Promise` | Create an account and log in |
+| `onSignUp` | `({ name, email, password, photoFile }) => Promise` | Create an account, log in, then upload the photo if one was chosen |
 | `onQuickLogIn` | `() => Promise` | Log in as the Quick access account |
 
 ## State (`useState`)
 - `mode` (`"login" | "signup"`) — which form is shown.
 - `form` (`{ name, email, password }`) — field values (password is cleared when switching mode).
+- `photoFile` (File \| null) — optional sign-up photo.
 - `errors` (object) — field errors from `validateLogin` / `validateSignup`.
 - `formError` (string) — message from the server (wrong password, email taken, too many attempts…).
 - `submitting` (boolean) — disables the buttons while a request is in flight.
@@ -26,7 +27,7 @@ None.
 None. Uses `validateLogin`, `validateSignup` from `utils/userUtils.js`.
 
 ## Parent and children
-Parent: `App`. Children: `Avatar`.
+Parent: `App`. Children: `Avatar`, `PhotoField`.
 
 ## Notes / future backend changes
 - Inputs use `autocomplete` (`email`, `current-password`, `new-password`, `name`) so password managers work.

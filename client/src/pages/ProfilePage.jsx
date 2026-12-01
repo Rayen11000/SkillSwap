@@ -32,8 +32,8 @@ function ProfilePage({ user, currentUser, users, skills, categories, reviews, re
   const latestRequest = isOwnProfile ? null : getLatestRequestBetween(requests, currentUser.id, user.id);
   const canRequest = match && match.isMutual && (!latestRequest || latestRequest.status === "rejected");
 
-  async function handleSave(updatedUser) {
-    const saved = await onSaveProfile(updatedUser);
+  async function handleSave(updatedUser, photoFile) {
+    const saved = await onSaveProfile(updatedUser, photoFile);
     if (saved) setIsEditing(false);
   }
 

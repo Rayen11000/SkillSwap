@@ -129,10 +129,20 @@ function App() {
     showNotice(`Welcome back, ${account.name.split(" ")[0]}`);
   }
 
-  async function handleSignUp(details) {
+  // The account comes first (uploads need a login). A failed photo never blocks a new account.
+  async function handleSignUp({ photoFile, ...details }) {
     const account = await api.signUp(details);
+    let photoProblem = "";
+    if (photoFile) {
+      try {
+        await api.uploadPhoto(account.id, photoFile);
+      } catch (error) {
+        photoProblem = error.message;
+      }
+    }
     enterApp(account);
-    showNotice("Account created. Add your skills to start matching.");
+    if (photoProblem) showNotice(`Account created, but your photo wasn't added: ${photoProblem}`, "error");
+    else showNotice("Account created. Add your skills to start matching.");
   }
 
   async function handleQuickLogIn() {
@@ -189,10 +199,16 @@ function App() {
   // ---------- Data actions ----------
   // handleSaveProfile and handleSubmitReview resolve to true when saved, false on failure,
   // so their forms stay open (and keep what was typed) if saving fails.
-  // PUT /api/users/:id
-  async function handleSaveProfile(updatedUser) {
+  // PUT /api/users/:id, then POST /api/users/:id/photo when a new photo was chosen
+  async function handleSaveProfile(updatedUser, photoFile) {
     try {
-      const saved = await api.updateUser(updatedUser);
+      let saved = await api.updateUser(updatedUser);
+      if (photoFile) {
+        // Keep the text changes on screen even if the photo fails.
+        const textSaved = saved;
+        setUsers((all) => all.map((user) => (user.id === textSaved.id ? textSaved : user)));
+        saved = await api.uploadPhoto(textSaved.id, photoFile);
+      }
       setUsers((all) => all.map((user) => (user.id === saved.id ? saved : user)));
       showNotice("Profile saved");
       return true;

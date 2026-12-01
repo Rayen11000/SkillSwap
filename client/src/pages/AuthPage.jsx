@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import Avatar from "../components/Avatar.jsx";
+import PhotoField from "../components/PhotoField.jsx";
 import { validateLogin, validateSignup } from "../utils/userUtils.js";
 
 const EMPTY_FORM = { name: "", email: "", password: "" };
@@ -10,6 +11,7 @@ const EMPTY_FORM = { name: "", email: "", password: "" };
 function AuthPage({ quickLogin, onLogIn, onSignUp, onQuickLogIn }) {
   const [mode, setMode] = useState("login"); // "login" | "signup"
   const [form, setForm] = useState(EMPTY_FORM);
+  const [photoFile, setPhotoFile] = useState(null);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -50,7 +52,7 @@ function AuthPage({ quickLogin, onLogIn, onSignUp, onQuickLogIn }) {
     const email = form.email.trim();
     run(() =>
       isSignup
-        ? onSignUp({ name: form.name.trim(), email, password: form.password })
+        ? onSignUp({ name: form.name.trim(), email, password: form.password, photoFile })
         : onLogIn({ email, password: form.password })
     );
   }
@@ -103,6 +105,8 @@ function AuthPage({ quickLogin, onLogIn, onSignUp, onQuickLogIn }) {
           )}
 
           <form className="auth__form" onSubmit={handleSubmit} noValidate>
+            {isSignup && <PhotoField file={photoFile} name={form.name} onFileChange={setPhotoFile} />}
+
             {isSignup && (
               <div className="field">
                 <label className="field__label" htmlFor="auth-name">Name</label>

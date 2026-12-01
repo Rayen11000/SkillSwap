@@ -14,11 +14,15 @@ export function getTodayISO() {
 const isText = (value) => typeof value === "string";
 const isIdList = (value) => Array.isArray(value) && value.every(isText);
 
-export function checkProfile(profile, validSkillIds) {
+// currentPhoto: the photo already saved. An uploaded photo's path can be kept as it is but never typed in,
+// so nobody can point their profile at (and later delete) someone else's file.
+export function checkProfile(profile, validSkillIds, currentPhoto = "") {
   if (!isText(profile.name) || !profile.name.trim()) return "Add your name so partners know who you are.";
   if (!isText(profile.bio) || profile.bio.length > 280) return "Keep your bio under 280 characters.";
   if (!isText(profile.location)) return "Location must be text.";
-  if (!isText(profile.photo) || (profile.photo.trim() && !URL_PATTERN.test(profile.photo.trim()))) {
+  if (!isText(profile.photo)) return "Photo must be text.";
+  const photo = profile.photo.trim();
+  if (photo && photo !== currentPhoto && !URL_PATTERN.test(photo)) {
     return "Use a full image link starting with http:// or https://.";
   }
   if (!isIdList(profile.skillsToTeach) || profile.skillsToTeach.length === 0) return "Pick at least one skill you can teach.";
