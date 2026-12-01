@@ -6,7 +6,9 @@ import { getRequestsForUser, countByStatus, getSwapSides, getRequestsToSchedule 
 
 // Feature 3 dashboard: requests received and sent, with their status. Accept / decline incoming ones.
 function RequestsPage({ requests, sessions, users, skills, currentUserId, tab, onTabChange, onRespond, onSchedule, onOpenProfile, onFindMatches }) {
-  const { received, sent } = getRequestsForUser(requests, currentUserId);
+  // A partner who just became hidden (blocked, banned) has no profile to show.
+  const withPartner = requests.filter((r) => getUserById(users, r.fromUserId) && getUserById(users, r.toUserId));
+  const { received, sent } = getRequestsForUser(withPartner, currentUserId);
   const list = tab === "sent" ? sent : received;
   const counts = countByStatus([...received, ...sent]);
   const toSchedule = getRequestsToSchedule(requests, sessions, currentUserId).map((r) => r.id);

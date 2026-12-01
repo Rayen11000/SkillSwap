@@ -2,6 +2,7 @@ import { Router } from "express";
 import User from "../models/User.js";
 import { HttpError } from "../errors.js";
 import { getPracticeSkills } from "../matching.js";
+import { getHiddenUserIds } from "../visibility.js";
 
 const router = Router();
 
@@ -13,8 +14,9 @@ router.get("/", async (req, res) => {
   if (!me) throw new HttpError(404, "User not found.");
   if (me.skillsToLearn.length === 0) return res.json([]);
 
+  const hidden = await getHiddenUserIds(req.userId);
   const others = await User.find({
-    _id: { $ne: me._id },
+    _id: { $nin: [me._id, ...hidden] },
     "skillsToLearn.skillId": { $in: me.skillsToLearn.map((entry) => entry.skillId) },
   });
   const sameLevel = (partner) => partner.skills.filter((s) => s.myLevel === s.theirLevel).length;

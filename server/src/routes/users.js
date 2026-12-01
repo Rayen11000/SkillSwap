@@ -4,6 +4,7 @@ import Skill from "../models/Skill.js";
 import { HttpError, badRequest } from "../errors.js";
 import { checkProfile } from "../validation.js";
 import { receivePhoto, processAvatar } from "../upload.js";
+import { getHiddenUserIds } from "../visibility.js";
 import { saveAvatar, deleteAvatar } from "../storage.js";
 
 const router = Router();
@@ -11,9 +12,10 @@ const router = Router();
 // Keeps only the known fields of each skill.
 const cleanSkills = (list) => list.map(({ skillId, language, level }) => ({ skillId, language, level }));
 
-// GET /api/users -> every user (public profiles)
+// GET /api/users -> every user this one can see (public profiles)
 router.get("/", async (req, res) => {
-  res.json(await User.find());
+  const hidden = await getHiddenUserIds(req.userId);
+  res.json(await User.find({ _id: { $nin: [...hidden] } }));
 });
 
 // PUT /api/users/:id -> update your own profile

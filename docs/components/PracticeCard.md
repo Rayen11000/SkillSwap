@@ -26,3 +26,4 @@ Parents: `MatchesPage`. Children: `Avatar`, `RatingStars`, `StatusBadge`, `Pract
 
 ## Notes / future backend changes
 - Partners are computed on the server (`GET /api/practice`).
+- `onReport(user)` opens the report page (flag button).

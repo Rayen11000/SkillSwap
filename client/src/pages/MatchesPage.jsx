@@ -14,7 +14,7 @@ import { getLatestRequestBetween } from "../utils/exchangeUtils.js";
 
 // Feature 2, in two tabs. Swap partners: skills that complement yours, best match first.
 // Practice partners: people learning the same skill in the same language.
-function MatchesPage({ users, currentUserId, skills, categories, practicePartners, reviews, requests, tab, onTabChange, onOpenProfile, onRequest }) {
+function MatchesPage({ users, currentUserId, skills, categories, practicePartners, reviews, requests, tab, onTabChange, onOpenProfile, onRequest, onReport }) {
   const [category, setCategory] = useState("all");
 
   const isPractice = tab === "practice";
@@ -94,6 +94,7 @@ function MatchesPage({ users, currentUserId, skills, categories, practicePartner
                     requestStatus={statusWith(item.user.id)}
                     onOpenProfile={onOpenProfile}
                     onRequest={onRequest}
+                    onReport={onReport}
                   />
                 ) : (
                   <MatchCard
@@ -103,6 +104,7 @@ function MatchesPage({ users, currentUserId, skills, categories, practicePartner
                     requestStatus={statusWith(item.user.id)}
                     onOpenProfile={onOpenProfile}
                     onRequest={onRequest}
+                    onReport={onReport}
                   />
                 )
               )}

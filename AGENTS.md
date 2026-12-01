@@ -64,7 +64,7 @@ skillswap/
         ├── App.jsx           (root state + page switching)
         └── main.jsx
 └── server/
-    ├── .env                  (MONGODB_URI, PORT, QUICK_LOGIN_USER_ID, SEED_PASSWORD — secret, git-ignored)
+    ├── .env                  (MONGODB_URI, PORT, QUICK_LOGIN_USER_ID, QUICK_LOGIN_ADMIN_ID, SEED_PASSWORD — secret, git-ignored)
     └── src/
         ├── index.js          (Express app)
         ├── db.js             (Mongo connection)
@@ -116,6 +116,7 @@ Derived values (average rating, match score, user's requests) are **computed** i
 
 - 2026-12-01 **Phase 1 — Photo upload:** PhotoField (sign-up + profile), `POST /api/users/:id/photo`, Multer + sharp, `storage.js`.
 - 2026-12-01 **Phase 2 — Structured skills + practice:** skill entries with language and level, migration script, practice partners (`GET /api/practice`), `type` swap/practice on requests and sessions, seed guard, `DB_NAME`.
+- 2026-12-01 **Phase 3 — Admin, reports, blocking:** admin role (seed only), bans, reports, blocks, admin dashboard and log, settings page.
 
 **In progress**
 - Feature phases (stop after each for user testing): 1 photos · 2 structured skills + practice · 3 admin, reports, blocking · 4 swipe · 5 free/premium · 6 chat + notifications · 7 sessions, search, password reset/verification, badges.
@@ -173,3 +174,7 @@ Derived values (average rating, match score, user's requests) are **computed** i
 - 2026-12-01 — `npm run seed` refuses databases not ending in _dev/_test; the server refuses unmigrated data.
 - 2026-12-01 — Passwords: scrypt N=32768 r=8 p=3, cost stored in the hash, old hashes upgraded at next login. Every token given to a user (cookie, later reset / verification links) comes from `createToken()` and only `hashToken()` is stored.
 - 2026-12-01 — Never print or return passwords, hashes or tokens (logs, seed output, API, admin routes).
+- 2026-12-01 — Every route that shows or contacts users goes through `visibility.js`. Blocks hide, never delete. A block is never revealed (404, same as unknown).
+- 2026-12-01 — Ids from request bodies must pass `requireId` (text only): `findById({ $ne: 1 })` runs as an operator.
+- 2026-12-01 — Admin quick access works only from this computer; Vite sends `X-Forwarded-For` (xfwd) so LAN visitors don't look local.
+- 2026-12-01 — AdminPage keeps its own paged lists and gets API functions from App (exception to "data in App state").

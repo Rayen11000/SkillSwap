@@ -32,3 +32,4 @@ Parent: `App`. Children: `PageHeader`, `Tabs`, `RequestRow`.
 
 ## Notes / future backend changes
 - Later: GET /api/requests?user=me.
+- Ignores requests whose partner isn't visible (blocked or banned).

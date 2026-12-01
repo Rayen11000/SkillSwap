@@ -26,6 +26,7 @@ Production-style: `cd client && npm run build`, then `cd server && npm start` se
 | `DB_NAME` | Database to use, overriding the name in `MONGODB_URI`. `skillswap_dev` for development |
 | `PORT` | API port (default 4000; the Vite proxy points here) |
 | `QUICK_LOGIN_USER_ID` | Account the "Quick access" button logs into (`u1`). Remove it to hide the button; it's always off when `NODE_ENV=production` |
+| `QUICK_LOGIN_ADMIN_ID` | Admin for the second Quick access button (`a1`). Only from this computer, never in production |
 | `SEED_PASSWORD` | Password `npm run seed` gives every demo user (default `skillswap123`) |
 | `NODE_ENV` | Set to `production` when deployed: adds `Secure` to the login cookie and disables Quick access |
 
@@ -62,10 +63,10 @@ All errors are `{ "error": "message" }` with a 400 / 401 / 403 / 404 / 409 / 415
 | Method | Path | Body | Rules |
 |---|---|---|---|
 | GET | `/api/auth/me` | | `{ user }` (with email) for the logged-in account, or 401 |
-| GET | `/api/auth/options` | | `{ quickLogin: { name, photo } \| null }` |
+| GET | `/api/auth/options` | | `{ quickLogin, quickAdmin }`, each `{ name, photo }` or null |
 | POST | `/api/auth/signup` | name, email, password | name 1–60; valid email not already used; password ≥ 8; logs in |
 | POST | `/api/auth/login` | email, password | sets the cookie |
-| POST | `/api/auth/quick` | `{}` | logs in as `QUICK_LOGIN_USER_ID` (404 when disabled) |
+| POST | `/api/auth/quick` | as | `"admin"`: `QUICK_LOGIN_ADMIN_ID`, only from this computer; otherwise `QUICK_LOGIN_USER_ID` (404 when disabled) |
 | POST | `/api/auth/logout` | `{}` | ends the session |
 | GET | `/api/categories` | | category names in display order |
 | GET | `/api/skills` | | all skills |
@@ -82,6 +83,29 @@ All errors are `{ "error": "message" }` with a 400 / 401 / 403 / 404 / 409 / 415
 | PATCH | `/api/sessions/:id` | status: completed | participant only; date ≤ today |
 | GET | `/api/reviews` | | all reviews (public) |
 | POST | `/api/reviews` | sessionId, rating, comment | completed session you're in; one review per person per session; reviewee = other participant |
+| GET | `/api/report-reasons` | | `[{ value, label }]` |
+| POST | `/api/reports` | userId, reason, description | description 10–1000; not yourself or an admin; one open report per pair |
+| GET | `/api/blocks` | | people you blocked |
+| POST | `/api/blocks` | userId | hides both people from each other |
+| DELETE | `/api/blocks/:userId` | `{}` | unblock; everything comes back |
+
+### Admin (`requireAdmin`: 403 for everyone else). Lists answer `{ items, total, page, pages }`
+
+| Method | Path | Body | Rules |
+|---|---|---|---|
+| GET | `/api/admin/stats` | | numbers for the overview |
+| GET | `/api/admin/users?search=&page=` | | name or email contains the text |
+| PATCH | `/api/admin/users/:id` | banned, reason | not yourself or another admin; banning deletes their login sessions |
+| DELETE | `/api/admin/users/:id/photo` | `{}` | removes the photo and its file |
+| GET | `/api/admin/reports?status=&page=` | | |
+| PATCH | `/api/admin/reports/:id` | status: resolved \| dismissed | open reports only |
+| GET | `/api/admin/reviews?page=` | | |
+| DELETE | `/api/admin/reviews/:id` | `{}` | |
+| GET | `/api/admin/log?page=` | | who did what, when |
+
+## Who sees whom
+
+`src/visibility.js`: people blocked in either direction, banned accounts and admins are left out of users, practice, requests and sessions, and direct actions answer 404. A hidden person's review still counts in ratings, without its text or author. Ids in request bodies go through `requireId` so objects can't run as database operators.
 
 ## Next steps
 

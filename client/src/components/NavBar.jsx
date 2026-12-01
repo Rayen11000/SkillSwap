@@ -1,13 +1,13 @@
 import { LogOut } from "lucide-react";
 import Avatar from "./Avatar.jsx";
 
-// Fixed top bar: brand (goes home), page links with optional counts, the logged-in user and Log out.
+// Fixed top bar: brand (goes to homePage), page links with optional counts, the logged-in user and Log out.
 // links: [{ id, label, count? }]
-function NavBar({ currentUser, links, activePage, onNavigate, onLogOut }) {
+function NavBar({ currentUser, links, activePage, homePage, onNavigate, onLogOut }) {
   return (
     <header className="nav">
       <nav className="wrap nav__inner" aria-label="Main">
-        <button type="button" className="nav__brand" onClick={() => onNavigate("home")}>
+        <button type="button" className="nav__brand" onClick={() => onNavigate(homePage)}>
           <img className="nav__mark" src="/favicon.svg" alt="" />
           <span className="nav__brand-name">SkillSwap</span>
         </button>

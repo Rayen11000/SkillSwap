@@ -6,6 +6,10 @@ export default defineConfig({
   server: {
     port: 5173,
     // Forward API calls and uploaded photos to the Express server in server/ (PORT in server/.env).
-    proxy: { "/api": "http://localhost:4000", "/uploads": "http://localhost:4000" },
+    // xfwd passes on the visitor's real address, so admin Quick access stays limited to this computer.
+    proxy: {
+      "/api": { target: "http://localhost:4000", xfwd: true },
+      "/uploads": "http://localhost:4000",
+    },
   },
 });

@@ -2,6 +2,7 @@
 import { scrypt, randomBytes, timingSafeEqual, createHash } from "node:crypto";
 import { promisify } from "node:util";
 import AuthSession from "./models/AuthSession.js";
+import User from "./models/User.js";
 import { HttpError } from "./errors.js";
 
 const scryptAsync = promisify(scrypt);
@@ -85,20 +86,28 @@ export async function endSession(req, res) {
   res.setHeader("Set-Cookie", `${COOKIE_NAME}=; ${cookieAttributes(0)}`);
 }
 
-// Returns the logged-in user's id, or null.
-export async function getSessionUserId(req) {
+// Returns the logged-in user, or null. A banned account counts as logged out.
+export async function getSessionUser(req) {
   const token = readCookie(req, COOKIE_NAME);
   if (!token) return null;
   const session = await AuthSession.findById(hashToken(token));
   if (!session || session.expiresAt < new Date()) return null;
-  return session.userId;
+  const user = await User.findById(session.userId);
+  return user && !user.banned ? user : null;
 }
 
-// Middleware for every data route: sets req.userId or answers 401.
+// Middleware for every data route: sets req.userId and req.userRole or answers 401.
 export async function requireAuth(req, res, next) {
-  const userId = await getSessionUserId(req);
-  if (!userId) throw new HttpError(401, "Please log in to continue.");
-  req.userId = userId;
+  const user = await getSessionUser(req);
+  if (!user) throw new HttpError(401, "Please log in to continue.");
+  req.userId = user._id;
+  req.userRole = user.role;
+  next();
+}
+
+// Middleware for every admin route (after requireAuth).
+export function requireAdmin(req, res, next) {
+  if (req.userRole !== "admin") throw new HttpError(403, "Only admins can do this.");
   next();
 }
 

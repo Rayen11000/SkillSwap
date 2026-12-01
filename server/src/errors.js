@@ -6,6 +6,11 @@ export class HttpError extends Error {
   }
 }
 
+// Ids from a request body must be text: an object such as { $ne: 1 } would run as a database operator.
+export function requireId(value) {
+  if (typeof value !== "string" || !value) throw badRequest("Invalid id.");
+}
+
 export function badRequest(message) {
   return new HttpError(400, message);
 }

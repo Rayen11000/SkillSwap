@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
-import { ArrowLeft, Pencil, Send, Users } from "lucide-react";
+import { ArrowLeft, Flag, Pencil, Send, Settings, Users } from "lucide-react";
 import ProfileHeader from "../components/ProfileHeader.jsx";
 import SkillList from "../components/SkillList.jsx";
 import ReviewList from "../components/ReviewList.jsx";
 import ProfileEditForm from "../components/ProfileEditForm.jsx";
 import SwapSkills from "../components/SwapSkills.jsx";
 import PracticeSkills from "../components/PracticeSkills.jsx";
+import ConfirmButton from "../components/ConfirmButton.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
 import { getSkillsFromEntries, getReviewsForUser, getAverageRating } from "../utils/userUtils.js";
 import { calculateMatchScore } from "../utils/matchUtils.js";
@@ -13,10 +14,10 @@ import { getLatestRequestBetween, canRequestExchange } from "../utils/exchangeUt
 
 // Feature 1: shows any user's profile. On your own profile you can edit it; on someone else's you
 // see how your skills line up and can request a swap or a practice.
-function ProfilePage({ user, currentUser, users, skills, categories, skillOptions, practicePartners, reviews, requests, onSaveProfile, onOpenProfile, onRequest, onBack }) {
+function ProfilePage({ user, currentUser, users, skills, categories, skillOptions, practicePartners, reviews, requests, onSaveProfile, isAdmin, hasUpcomingSession, onOpenProfile, onRequest, onReport, onBlock, onOpenSettings, onBack }) {
   const isOwnProfile = user.id === currentUser.id;
   // A brand-new account has no skills yet, so its own profile opens straight in edit mode.
-  const needsSkills = isOwnProfile && (user.skillsToTeach.length === 0 || user.skillsToLearn.length === 0);
+  const needsSkills = isOwnProfile && !isAdmin && (user.skillsToTeach.length === 0 || user.skillsToLearn.length === 0);
   const [isEditing, setIsEditing] = useState(needsSkills);
 
   // Opening another profile always starts in view mode.
@@ -44,10 +45,19 @@ function ProfilePage({ user, currentUser, users, skills, categories, skillOption
   let actions = null;
   if (isOwnProfile && !isEditing) {
     actions = (
-      <button type="button" className="btn btn--secondary" onClick={() => setIsEditing(true)}>
-        <Pencil aria-hidden="true" />
-        Edit profile
-      </button>
+      <>
+        {/* Admins don't swap skills, so there is nothing to edit. */}
+        {!isAdmin && (
+          <button type="button" className="btn btn--secondary" onClick={() => setIsEditing(true)}>
+            <Pencil aria-hidden="true" />
+            Edit profile
+          </button>
+        )}
+        <button type="button" className="btn btn--secondary" onClick={onOpenSettings}>
+          <Settings aria-hidden="true" />
+          Settings
+        </button>
+      </>
     );
   } else if (canRequest || canPractise) {
     actions = (
@@ -87,6 +97,26 @@ function ProfilePage({ user, currentUser, users, skills, categories, skillOption
             <ProfileHeader user={user} rating={rating} teachCount={teaches.length} learnCount={learns.length}>
               {actions}
             </ProfileHeader>
+            {!isOwnProfile && !isAdmin && (
+              <div className="safety">
+                <button type="button" className="btn btn--text" onClick={() => onReport(user)}>
+                  <Flag aria-hidden="true" />
+                  Report user
+                </button>
+                <ConfirmButton
+                  key={user.id}
+                  label="Block"
+                  variant="text"
+                  question={`Block ${firstName}? You won't see each other anywhere on SkillSwap.${
+                    hasUpcomingSession
+                      ? ` You have an upcoming session: it will be hidden but not cancelled, and ${firstName} won't be told.`
+                      : ""
+                  }`}
+                  confirmLabel="Block"
+                  onConfirm={() => onBlock(user)}
+                />
+              </div>
+            )}
           </aside>
 
           <div className="profile__main">

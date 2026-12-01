@@ -1,17 +1,20 @@
 import { Router } from "express";
 import ExchangeRequest from "../models/ExchangeRequest.js";
 import User from "../models/User.js";
-import { HttpError, badRequest } from "../errors.js";
+import { HttpError, badRequest, requireId } from "../errors.js";
 import { checkRequestMessage } from "../validation.js";
 import { getPracticeSkills } from "../matching.js";
 import { REQUEST_TYPES } from "../constants.js";
+import { getHiddenUserIds, requireVisible } from "../visibility.js";
 
 const router = Router();
 const involving = (userId) => ({ $or: [{ fromUserId: userId }, { toUserId: userId }] });
 
 // GET /api/requests -> requests the current user sent or received
 router.get("/", async (req, res) => {
-  res.json(await ExchangeRequest.find(involving(req.userId)).sort({ createdAt: -1 }));
+  const hidden = [...(await getHiddenUserIds(req.userId))];
+  const visible = { fromUserId: { $nin: hidden }, toUserId: { $nin: hidden } };
+  res.json(await ExchangeRequest.find({ ...involving(req.userId), ...visible }).sort({ createdAt: -1 }));
 });
 
 const hasSkill = (list, skillId) => list.some((entry) => entry.skillId === skillId);
@@ -39,10 +42,12 @@ function checkRequestSkills(type, me, partner, skillOffered, skillWanted) {
 router.post("/", async (req, res) => {
   const { toUserId, type = "swap", skillOffered, skillWanted, message } = req.body;
   if (!REQUEST_TYPES.includes(type)) throw badRequest("Type must be swap or practice.");
+  requireId(toUserId);
   if (toUserId === req.userId) throw badRequest("You can't send a request to yourself.");
 
   const [me, partner] = await Promise.all([User.findById(req.userId), User.findById(toUserId)]);
   if (!me || !partner) throw new HttpError(404, "User not found.");
+  await requireVisible(req.userId, partner._id);
 
   const problem = checkRequestSkills(type, me, partner, skillOffered, skillWanted) || checkRequestMessage(message);
   if (problem) throw badRequest(problem);
@@ -80,6 +85,7 @@ router.patch("/:id", async (req, res) => {
   const request = await ExchangeRequest.findById(req.params.id);
   if (!request) throw new HttpError(404, "Request not found.");
   if (request.toUserId !== req.userId) throw new HttpError(403, "Only the person who received this request can answer it.");
+  await requireVisible(req.userId, request.fromUserId);
   if (request.status !== "pending") throw new HttpError(409, "This request has already been answered.");
 
   request.status = status;

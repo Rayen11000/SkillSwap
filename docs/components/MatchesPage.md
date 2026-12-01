@@ -31,3 +31,4 @@ Parent: `App`. Children: `PageHeader`, `ChoiceChips`, `MatchCard`.
 - Only categories that appear in your matches are offered as filters.
 - Later: server-side matching and pagination.
 - Two tabs, `tab` / `onTabChange` (state in App): Swap partners and Practice partners (`practicePartners` from the API). The category filter works on both.
+- Passes `onReport` to the cards.

@@ -250,6 +250,32 @@ export const users = [
     location: "Lyon, France",
     joinedAt: "2026-10-08",
   },
+  // Banned account (see adminLogs): hidden from everyone, can't log in.
+  {
+    id: "u12",
+    name: "Max Promo",
+    email: "max@skillswap.test",
+    bio: "Earn money fast, message me for the link.",
+    photo: "",
+    skillsToTeach: [skill("s20", "beginner")],
+    skillsToLearn: [skill("s8", "beginner")],
+    location: "Online only",
+    joinedAt: "2026-11-02",
+    banned: true,
+  },
+  // The first admin. Admins are only created here, never by signing up.
+  {
+    id: "a1",
+    name: "Site Admin",
+    email: "admin@skillswap.test",
+    bio: "",
+    photo: "",
+    skillsToTeach: [],
+    skillsToLearn: [],
+    location: "",
+    joinedAt: "2025-11-01",
+    role: "admin",
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -564,4 +590,65 @@ export const reviews = [
     comment: "Great practice partner. We set each other small photo challenges and it really worked.",
     createdAt: "2026-11-22T20:00:00Z",
   },
+];
+
+// ---------------------------------------------------------------------------
+// Reports — { id, reporterId, reportedId, reason, description, status, createdAt, closedBy, closedAt }
+// status: "open" | "resolved" | "dismissed"
+// ---------------------------------------------------------------------------
+export const reports = [
+  {
+    id: "rp1",
+    reporterId: "u2",
+    reportedId: "u12",
+    reason: "spam",
+    description: "Sends the same money-making link to everyone.",
+    status: "resolved",
+    createdAt: "2026-11-05T10:00:00Z",
+    closedBy: "a1",
+    closedAt: "2026-11-06T08:00:00Z",
+  },
+  {
+    id: "rp2",
+    reporterId: "u3",
+    reportedId: "u8",
+    reason: "no-show",
+    description: "We agreed on a call and they never joined or answered afterwards.",
+    status: "open",
+    createdAt: "2026-11-24T19:30:00Z",
+  },
+  {
+    id: "rp3",
+    reporterId: "u9",
+    reportedId: "u10",
+    reason: "harassment",
+    description: "Kept messaging me after I said I wasn't interested in a swap.",
+    status: "open",
+    createdAt: "2026-11-27T21:10:00Z",
+  },
+  {
+    id: "rp4",
+    reporterId: "u7",
+    reportedId: "u5",
+    reason: "fake",
+    description: "I thought the photo was copied from somewhere, but it seems fine.",
+    status: "dismissed",
+    createdAt: "2026-11-15T09:20:00Z",
+    closedBy: "a1",
+    closedAt: "2026-11-15T15:00:00Z",
+  },
+];
+
+// ---------------------------------------------------------------------------
+// Blocks — { id, blockerId, blockedId, createdAt }: hides both people from each other
+// ---------------------------------------------------------------------------
+export const blocks = [{ id: "b1", blockerId: "u9", blockedId: "u10", createdAt: "2026-11-27T21:12:00Z" }];
+
+// ---------------------------------------------------------------------------
+// Admin log — { id, adminId, action, targetId, details, createdAt }
+// ---------------------------------------------------------------------------
+export const adminLogs = [
+  { id: "al1", adminId: "a1", action: "user.ban", targetId: "u12", details: "Spam links", createdAt: "2026-11-06T07:59:00Z" },
+  { id: "al2", adminId: "a1", action: "report.resolved", targetId: "rp1", details: "Report about u12 (spam)", createdAt: "2026-11-06T08:00:00Z" },
+  { id: "al3", adminId: "a1", action: "report.dismissed", targetId: "rp4", details: "Report about u5 (fake)", createdAt: "2026-11-15T15:00:00Z" },
 ];

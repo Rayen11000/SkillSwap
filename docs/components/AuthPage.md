@@ -34,3 +34,4 @@ Parent: `App`. Children: `Avatar`, `PhotoField`.
 - The server gives the same message for an unknown email and a wrong password, on purpose.
 - On success App replaces this page, so the component doesn't reset its own state.
 - Later: "Forgot password?" (needs an email service) and email verification.
+- `quickAdmin` shows a second Quick access button; `onQuickLogIn(as)` takes `"user"` or `"admin"`.

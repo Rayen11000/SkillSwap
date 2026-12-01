@@ -1,4 +1,4 @@
-import { ArrowRight, MapPin, Users } from "lucide-react";
+import { ArrowRight, Flag, MapPin, Users } from "lucide-react";
 import Avatar from "./Avatar.jsx";
 import RatingStars from "./RatingStars.jsx";
 import StatusBadge from "./StatusBadge.jsx";
@@ -6,7 +6,7 @@ import PracticeSkills from "./PracticeSkills.jsx";
 
 // One practice partner: someone learning the same skill in the same language.
 // requestStatus: the latest practice request between you, or null.
-function PracticeCard({ partner, skills, requestStatus, onOpenProfile, onRequest }) {
+function PracticeCard({ partner, skills, requestStatus, onOpenProfile, onRequest, onReport }) {
   const { user, rating } = partner;
   const canRequest = !requestStatus || requestStatus === "rejected";
 
@@ -30,7 +30,18 @@ function PracticeCard({ partner, skills, requestStatus, onOpenProfile, onRequest
         <StatusBadge status="practice" />
       </header>
 
-      <RatingStars average={rating.average} count={rating.count} />
+      <div className="match-card__rating">
+        <RatingStars average={rating.average} count={rating.count} />
+        <button
+          type="button"
+          className="btn btn--text btn--icon"
+          onClick={() => onReport(user)}
+          aria-label={`Report ${user.name}`}
+          title="Report user"
+        >
+          <Flag aria-hidden="true" />
+        </button>
+      </div>
 
       <PracticeSkills shared={partner.skills} skills={skills} partnerName={user.name.split(" ")[0]} />
 

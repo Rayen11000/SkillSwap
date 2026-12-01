@@ -124,6 +124,15 @@ export function validateSession(draft, todayISO) {
   return errors;
 }
 
+// Returns { field: message } for an invalid report draft (same rules as server/src/validation.js checkReport).
+export function validateReport(draft) {
+  const errors = {};
+  if (!draft.reason) errors.reason = "Choose a reason.";
+  if (draft.description.trim().length < 10) errors.description = "Describe what happened in at least 10 characters.";
+  if (draft.description.length > 1000) errors.description = "Keep your description under 1000 characters.";
+  return errors;
+}
+
 // Returns { field: message } for an invalid review draft.
 export function validateReview(draft) {
   const errors = {};

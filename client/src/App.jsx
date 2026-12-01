@@ -7,6 +7,9 @@ import MatchesPage from "./pages/MatchesPage.jsx";
 import RequestPage from "./pages/RequestPage.jsx";
 import RequestsPage from "./pages/RequestsPage.jsx";
 import SessionsPage from "./pages/SessionsPage.jsx";
+import ReportPage from "./pages/ReportPage.jsx";
+import SettingsPage from "./pages/SettingsPage.jsx";
+import AdminPage from "./pages/AdminPage.jsx";
 import AuthPage from "./pages/AuthPage.jsx";
 import * as api from "./api.js";
 import { getUserById } from "./utils/userUtils.js";
@@ -18,6 +21,9 @@ const PAGE_TITLES = {
   requests: "Requests",
   sessions: "Sessions",
   request: "Request a swap",
+  report: "Report a user",
+  settings: "Settings",
+  admin: "Admin",
   auth: "Log in",
 };
 
@@ -28,12 +34,15 @@ function App() {
   // "checking" (is anyone logged in?) | "guest" (show AuthPage) | "loading" (fetching data) | "ready" | "error"
   const [phase, setPhase] = useState("checking");
   const [loadError, setLoadError] = useState("");
-  const [authOptions, setAuthOptions] = useState({ quickLogin: null });
+  const [authOptions, setAuthOptions] = useState({ quickLogin: null, quickAdmin: null });
   const [reloadKey, setReloadKey] = useState(0);
   const [currentUserId, setCurrentUserId] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(false); // only decides what is shown: the server checks every admin call
   const [skills, setSkills] = useState([]);
   const [skillCategories, setSkillCategories] = useState([]);
   const [skillOptions, setSkillOptions] = useState({ languages: [], levels: [] });
+  const [reportReasons, setReportReasons] = useState([]);
+  const [blocks, setBlocks] = useState([]); // people the user blocked
   const [users, setUsers] = useState([]);
   const [practicePartners, setPracticePartners] = useState([]);
   const [requests, setRequests] = useState([]);
@@ -46,6 +55,7 @@ function App() {
   const [requestTargetId, setRequestTargetId] = useState(null);
   const [requestType, setRequestType] = useState("swap"); // "swap" | "practice"
   const [matchesTab, setMatchesTab] = useState("swap"); // "swap" | "practice"
+  const [reportTarget, setReportTarget] = useState(null); // { id, name, photo }
   const [requestsTab, setRequestsTab] = useState("received");
   const [schedulingRequestId, setSchedulingRequestId] = useState(null);
   const [notice, setNotice] = useState(null);
@@ -86,23 +96,18 @@ function App() {
   // After login / sign-up / on start with a valid cookie: load everything for this account.
   // A new account without skills lands on its profile (in edit mode) instead of the home page.
   function enterApp(account) {
+    const admin = account.role === "admin";
     const isNew = account.skillsToTeach.length === 0 || account.skillsToLearn.length === 0;
     setCurrentUserId(account.id);
     setViewedUserId(account.id);
-    setActivePage(isNew ? "profile" : "home");
-    setPreviousPage("home");
+    setIsAdmin(admin);
+    setActivePage(admin ? "admin" : isNew ? "profile" : "home");
+    setPreviousPage(admin ? "admin" : "home");
     setPhase("loading");
     api
       .loadAll()
       .then((data) => {
-        setSkills(data.skills);
-        setSkillCategories(data.categories);
-        setSkillOptions(data.skillOptions);
-        setUsers(data.users);
-        setPracticePartners(data.practicePartners);
-        setRequests(data.requests);
-        setSessions(data.sessions);
-        setReviews(data.reviews);
+        applyData(data);
         setPhase("ready");
       })
       .catch((error) => {
@@ -112,10 +117,26 @@ function App() {
       });
   }
 
+  function applyData(data) {
+    setSkills(data.skills);
+    setSkillCategories(data.categories);
+    setSkillOptions(data.skillOptions);
+    setReportReasons(data.reportReasons);
+    setBlocks(data.blocks);
+    setUsers(data.users);
+    setPracticePartners(data.practicePartners);
+    setRequests(data.requests);
+    setSessions(data.sessions);
+    setReviews(data.reviews);
+  }
+
   // Clears everything that belonged to the logged-in user and shows the login screen.
   function leaveApp(message) {
     setCurrentUserId(null);
     setViewedUserId(null);
+    setIsAdmin(false);
+    setBlocks([]);
+    setReportTarget(null);
     setUsers([]);
     setPracticePartners([]);
     setRequests([]);
@@ -153,8 +174,8 @@ function App() {
     else showNotice("Account created. Add your skills to start matching.");
   }
 
-  async function handleQuickLogIn() {
-    const account = await api.quickLogIn();
+  async function handleQuickLogIn(as) {
+    const account = await api.quickLogIn(as);
     enterApp(account);
     showNotice(`Logged in as ${account.name}`);
   }
@@ -187,6 +208,12 @@ function App() {
     setPreviousPage(activePage);
     setRequestTargetId(userId);
     setActivePage("request");
+  }
+
+  function startReport(user) {
+    setPreviousPage(activePage === "report" ? previousPage : activePage);
+    setReportTarget({ id: user.id, name: user.name, photo: user.photo });
+    setActivePage("report");
   }
 
   function startScheduling(requestId) {
@@ -244,7 +271,7 @@ function App() {
       setRequestTargetId(null);
       setRequestsTab("sent");
       setActivePage(previousPage === "request" ? "matches" : previousPage);
-      showNotice(`Request sent to ${getUserById(users, draft.toUserId).name}. Track it under Requests → Sent.`);
+      showNotice(`Request sent to ${(getUserById(users, draft.toUserId) || { name: "your partner" }).name}. Track it under Requests → Sent.`);
     } catch (error) {
       showError(error);
     }
@@ -255,7 +282,7 @@ function App() {
     try {
       const updated = await api.respondToRequest(requestId, status);
       setRequests((all) => all.map((r) => (r.id === updated.id ? updated : r)));
-      const name = getUserById(users, updated.fromUserId).name;
+      const name = (getUserById(users, updated.fromUserId) || { name: "them" }).name;
       showNotice(status === "accepted" ? `You accepted ${name}'s request. Schedule a session next.` : `Request from ${name} declined`);
     } catch (error) {
       showError(error);
@@ -291,13 +318,80 @@ function App() {
     try {
       const review = await api.createReview({ sessionId: draft.sessionId, rating: draft.rating, comment: draft.comment });
       setReviews((all) => [...all, review]);
-      showNotice(`Review posted to ${getUserById(users, review.revieweeId).name}'s profile`);
+      showNotice(`Review posted to ${(getUserById(users, review.revieweeId) || { name: "your partner" }).name}'s profile`);
       return true;
     } catch (error) {
       showError(error);
       return false;
     }
   }
+
+  // ---------- Safety ----------
+  // POST /api/reports. Resolves to true when sent.
+  async function handleSendReport(draft) {
+    try {
+      await api.createReport(draft);
+      setActivePage(previousPage);
+      setReportTarget(null);
+      showNotice("Report sent. An admin will look at it.");
+      return true;
+    } catch (error) {
+      showError(error);
+      return false;
+    }
+  }
+
+  // POST /api/blocks, then reload: the person disappears from every list.
+  async function handleBlock(user) {
+    try {
+      await api.blockUser(user.id);
+      // Leave anything about them before their data goes.
+      setActivePage("matches");
+      setViewedUserId(currentUserId);
+      setRequestTargetId(null);
+      setSchedulingRequestId(null);
+      applyData(await api.loadAll());
+      showNotice(`You blocked ${user.name}. You can undo this in Settings.`);
+    } catch (error) {
+      showError(error);
+    }
+  }
+
+  // DELETE /api/blocks/:userId, then reload.
+  async function handleUnblock(user) {
+    try {
+      await api.unblockUser(user.id);
+      applyData(await api.loadAll());
+      showNotice(`You unblocked ${user.name}.`);
+    } catch (error) {
+      showError(error);
+    }
+  }
+
+  // ---------- Admin ----------
+  // The admin page keeps its own lists (they're paged), so it gets the calls themselves.
+  // An expired login still returns to the login screen; other errors are shown by the page.
+  function adminCall(apiFunction) {
+    return async (...args) => {
+      try {
+        return await apiFunction(...args);
+      } catch (error) {
+        if (error.status === 401) leaveApp("Your session ended. Please log in again.");
+        throw error;
+      }
+    };
+  }
+  const adminApi = {
+    getStats: adminCall(api.getAdminStats),
+    getUsers: adminCall(api.getAdminUsers),
+    setBanned: adminCall(api.setUserBanned),
+    removePhoto: adminCall(api.removeUserPhoto),
+    getReports: adminCall(api.getAdminReports),
+    closeReport: adminCall(api.closeReport),
+    getReviews: adminCall(api.getAdminReviews),
+    deleteReview: adminCall(api.deleteReview),
+    getLog: adminCall(api.getAdminLog),
+  };
 
   const toast = <Toast notice={notice} onDismiss={() => setNotice(null)} />;
 
@@ -306,6 +400,7 @@ function App() {
       <>
         <AuthPage
           quickLogin={authOptions.quickLogin}
+          quickAdmin={authOptions.quickAdmin}
           onLogIn={handleLogIn}
           onSignUp={handleSignUp}
           onQuickLogIn={handleQuickLogIn}
@@ -338,18 +433,25 @@ function App() {
   // Nav counts: requests waiting for an answer, past sessions waiting for a review.
   const pendingReceived = getRequestsForUser(requests, currentUserId).received.filter((r) => r.status === "pending").length;
   const reviewsDue = getSessionsForUser(sessions, currentUserId).past.filter((s) => !getReviewBy(reviews, s.id, currentUserId)).length;
-  const navLinks = [
-    { id: "matches", label: "Matches" },
-    { id: "requests", label: "Requests", count: pendingReceived },
-    { id: "sessions", label: "Sessions", count: reviewsDue },
-    { id: "profile", label: "Profile" },
-  ];
+  // Admins don't swap skills: they get the dashboard and their own profile.
+  const navLinks = isAdmin
+    ? [
+        { id: "admin", label: "Admin" },
+        { id: "profile", label: "Profile" },
+      ]
+    : [
+        { id: "matches", label: "Matches" },
+        { id: "requests", label: "Requests", count: pendingReceived },
+        { id: "sessions", label: "Sessions", count: reviewsDue },
+        { id: "profile", label: "Profile" },
+      ];
+  const homePage = isAdmin ? "admin" : "home";
   const requestTarget = requestTargetId ? getUserById(users, requestTargetId) : null;
   const navActive = activePage === "profile" && viewedUserId !== currentUserId ? null : activePage;
 
   return (
     <>
-      <NavBar currentUser={currentUser} links={navLinks} activePage={navActive} onNavigate={goTo} onLogOut={handleLogOut} />
+      <NavBar currentUser={currentUser} links={navLinks} activePage={navActive} homePage={homePage} onNavigate={goTo} onLogOut={handleLogOut} />
 
       {activePage === "home" && (
         <HomePage
@@ -361,6 +463,7 @@ function App() {
           onNavigate={goTo}
           onOpenProfile={openProfile}
           onRequest={startRequest}
+          onReport={startReport}
         />
       )}
 
@@ -378,6 +481,11 @@ function App() {
           onSaveProfile={handleSaveProfile}
           onOpenProfile={openProfile}
           onRequest={startRequest}
+          onReport={startReport}
+          onBlock={handleBlock}
+          onOpenSettings={() => goTo("settings")}
+          isAdmin={isAdmin}
+          hasUpcomingSession={sessions.some((s) => s.status === "upcoming" && s.participants.includes(viewedUser.id))}
           onBack={() => goTo(previousPage === "profile" ? "matches" : previousPage)}
         />
       )}
@@ -395,6 +503,7 @@ function App() {
           onTabChange={setMatchesTab}
           onOpenProfile={openProfile}
           onRequest={startRequest}
+          onReport={startReport}
         />
       )}
 
@@ -407,8 +516,25 @@ function App() {
           skills={skills}
           reviews={reviews}
           onSend={handleSendRequest}
-          onCancel={() => goTo(previousPage)}
+          onCancel={() => setActivePage(previousPage)}
         />
+      )}
+
+      {activePage === "report" && reportTarget && (
+        <ReportPage
+          user={reportTarget}
+          reasons={reportReasons}
+          onSend={handleSendReport}
+          onCancel={() => setActivePage(previousPage)}
+        />
+      )}
+
+      {activePage === "settings" && (
+        <SettingsPage blocks={blocks} onUnblock={handleUnblock} onBack={() => goTo("profile")} />
+      )}
+
+      {activePage === "admin" && isAdmin && (
+        <AdminPage adminApi={adminApi} reasons={reportReasons} onNotice={showNotice} />
       )}
 
       {activePage === "requests" && (

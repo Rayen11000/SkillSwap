@@ -2,7 +2,7 @@
 // validateSession, validateReview) so the server never trusts the browser alone.
 // Each returns the first problem as a string, or null when the input is valid.
 
-import { LANGUAGES, LEVELS } from "./constants.js";
+import { LANGUAGES, LEVELS, REPORT_REASONS } from "./constants.js";
 
 const URL_PATTERN = /^https?:\/\/\S+$/;
 
@@ -64,6 +64,20 @@ export function checkReview(draft) {
   if (!Number.isInteger(draft.rating) || draft.rating < 1 || draft.rating > 5) return "Choose a rating from 1 to 5 stars.";
   if (!isText(draft.comment) || !draft.comment.trim()) return "Write a sentence or two about the session.";
   if (draft.comment.length > 280) return "Keep your review under 280 characters.";
+  return null;
+}
+
+export function checkReport(draft) {
+  if (!REPORT_REASONS.some((r) => r.value === draft.reason)) return "Choose a reason.";
+  if (!isText(draft.description) || draft.description.trim().length < 10) return "Describe what happened in at least 10 characters.";
+  if (draft.description.length > 1000) return "Keep your description under 1000 characters.";
+  return null;
+}
+
+// Optional note on an admin action.
+export function checkAdminNote(note) {
+  if (!isText(note)) return "The reason must be text.";
+  if (note.length > 300) return "Keep the reason under 300 characters.";
   return null;
 }
 

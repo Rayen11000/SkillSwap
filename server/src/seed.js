@@ -11,8 +11,21 @@ import ExchangeRequest from "./models/ExchangeRequest.js";
 import Session from "./models/Session.js";
 import Review from "./models/Review.js";
 import AuthSession from "./models/AuthSession.js";
+import Report from "./models/Report.js";
+import Block from "./models/Block.js";
+import AdminLog from "./models/AdminLog.js";
 import { hashPassword } from "./auth.js";
-import { skillCategories, skills, users, exchangeRequests, sessions, reviews } from "../../client/src/data.js";
+import {
+  skillCategories,
+  skills,
+  users,
+  exchangeRequests,
+  sessions,
+  reviews,
+  reports,
+  blocks,
+  adminLogs,
+} from "../../client/src/data.js";
 
 const withMongoId = (items) => items.map(({ id, ...rest }) => ({ _id: id, ...rest }));
 
@@ -40,6 +53,9 @@ const collections = [
   [ExchangeRequest, withMongoId(exchangeRequests)],
   [Session, withMongoId(sessions)],
   [Review, withMongoId(reviews)],
+  [Report, withMongoId(reports)],
+  [Block, withMongoId(blocks)],
+  [AdminLog, withMongoId(adminLogs)],
   [AuthSession, []],
 ];
 

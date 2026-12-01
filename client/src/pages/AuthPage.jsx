@@ -7,8 +7,8 @@ import { validateLogin, validateSignup } from "../utils/userUtils.js";
 const EMPTY_FORM = { name: "", email: "", password: "" };
 
 // Shown when nobody is logged in: log in, create an account, or (in development) quick access
-// to the demo account. The handlers return promises; a rejected one shows its message on the form.
-function AuthPage({ quickLogin, onLogIn, onSignUp, onQuickLogIn }) {
+// to the demo account and the demo admin. The handlers return promises; a rejected one shows its message on the form.
+function AuthPage({ quickLogin, quickAdmin, onLogIn, onSignUp, onQuickLogIn }) {
   const [mode, setMode] = useState("login"); // "login" | "signup"
   const [form, setForm] = useState(EMPTY_FORM);
   const [photoFile, setPhotoFile] = useState(null);
@@ -18,6 +18,9 @@ function AuthPage({ quickLogin, onLogIn, onSignUp, onQuickLogIn }) {
   const [showPassword, setShowPassword] = useState(false);
 
   const isSignup = mode === "signup";
+  const quickAccounts = [];
+  if (quickLogin) quickAccounts.push({ ...quickLogin, as: "user", label: "Quick access" });
+  if (quickAdmin) quickAccounts.push({ ...quickAdmin, as: "admin", label: "Quick access, admin" });
 
   function switchMode(nextMode) {
     setMode(nextMode);
@@ -90,16 +93,24 @@ function AuthPage({ quickLogin, onLogIn, onSignUp, onQuickLogIn }) {
             </p>
           </div>
 
-          {quickLogin && !isSignup && (
+          {quickAccounts.length > 0 && !isSignup && (
             <>
-              <button type="button" className="auth__quick" onClick={() => run(onQuickLogIn)} disabled={submitting}>
-                <Avatar src={quickLogin.photo} name={quickLogin.name} size="md" />
-                <span className="auth__quick-text">
-                  <span className="label">Quick access</span>
-                  <strong>Continue as {quickLogin.name}</strong>
-                </span>
-                <ArrowRight aria-hidden="true" />
-              </button>
+              {quickAccounts.map((account) => (
+                <button
+                  key={account.as}
+                  type="button"
+                  className="auth__quick"
+                  onClick={() => run(() => onQuickLogIn(account.as))}
+                  disabled={submitting}
+                >
+                  <Avatar src={account.photo} name={account.name} size="md" />
+                  <span className="auth__quick-text">
+                    <span className="label">{account.label}</span>
+                    <strong>Continue as {account.name}</strong>
+                  </span>
+                  <ArrowRight aria-hidden="true" />
+                </button>
+              ))}
               <p className="auth__divider"><span>or log in with email</span></p>
             </>
           )}

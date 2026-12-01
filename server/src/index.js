@@ -9,7 +9,10 @@ import sessionRoutes from "./routes/sessions.js";
 import practiceRoutes from "./routes/practice.js";
 import reviewRoutes from "./routes/reviews.js";
 import authRoutes from "./routes/auth.js";
-import { requireAuth } from "./auth.js";
+import reportRoutes from "./routes/reports.js";
+import blockRoutes from "./routes/blocks.js";
+import adminRoutes from "./routes/admin.js";
+import { requireAuth, requireAdmin } from "./auth.js";
 import { UPLOADS_DIR } from "./storage.js";
 import User from "./models/User.js";
 
@@ -45,6 +48,9 @@ app.use("/api/practice", practiceRoutes);
 app.use("/api/requests", requestRoutes);
 app.use("/api/sessions", sessionRoutes);
 app.use("/api/reviews", reviewRoutes);
+app.use("/api/reports", reportRoutes);
+app.use("/api/blocks", blockRoutes);
+app.use("/api/admin", requireAdmin, adminRoutes);
 app.use("/api", (req, res) => res.status(404).json({ error: "Not found." }));
 
 // Uploaded photos. Public, like any profile picture link.

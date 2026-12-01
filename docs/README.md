@@ -46,3 +46,12 @@
 | StatusBadge | [StatusBadge.md](components/StatusBadge.md) | Status pill for requests and sessions |
 | Tabs | [Tabs.md](components/Tabs.md) | Click-only tab bar with counts |
 | ChoiceChips | [ChoiceChips.md](components/ChoiceChips.md) | Single-choice chip group built on radio inputs |
+| AdminPage | [AdminPage.md](components/AdminPage.md) | Page: admin dashboard |
+| AdminUsers | [AdminUsers.md](components/AdminUsers.md) | Admin: search, ban, remove photos |
+| AdminReports | [AdminReports.md](components/AdminReports.md) | Admin: report queue |
+| AdminReviews | [AdminReviews.md](components/AdminReviews.md) | Admin: delete reviews |
+| AdminLogList | [AdminLogList.md](components/AdminLogList.md) | Admin: action log |
+| PagedList | [PagedList.md](components/PagedList.md) | Server list with pages and loading / error / empty states |
+| ConfirmButton | [ConfirmButton.md](components/ConfirmButton.md) | Button that asks first |
+| ReportPage | [ReportPage.md](components/ReportPage.md) | Page: report a user |
+| SettingsPage | [SettingsPage.md](components/SettingsPage.md) | Page: settings, block list |

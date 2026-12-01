@@ -1,4 +1,4 @@
-import { ArrowRight, MapPin, Send } from "lucide-react";
+import { ArrowRight, Flag, MapPin, Send } from "lucide-react";
 import Avatar from "./Avatar.jsx";
 import RatingStars from "./RatingStars.jsx";
 import StatusBadge from "./StatusBadge.jsx";
@@ -6,7 +6,7 @@ import SwapSkills from "./SwapSkills.jsx";
 
 // One suggested partner: who they are, their rating, the match score and the skills that line up both ways.
 // requestStatus: null (no request yet) | "pending" | "accepted" | "rejected"
-function MatchCard({ match, skills, requestStatus, onOpenProfile, onRequest }) {
+function MatchCard({ match, skills, requestStatus, onOpenProfile, onRequest, onReport }) {
   const { user, rating, score, theyTeachMe, iTeachThem } = match;
   const canRequest = !requestStatus || requestStatus === "rejected";
 
@@ -31,7 +31,18 @@ function MatchCard({ match, skills, requestStatus, onOpenProfile, onRequest }) {
         </div>
       </header>
 
-      <RatingStars average={rating.average} count={rating.count} />
+      <div className="match-card__rating">
+        <RatingStars average={rating.average} count={rating.count} />
+        <button
+          type="button"
+          className="btn btn--text btn--icon"
+          onClick={() => onReport(user)}
+          aria-label={`Report ${user.name}`}
+          title="Report user"
+        >
+          <Flag aria-hidden="true" />
+        </button>
+      </div>
 
       <SwapSkills theyTeachMe={theyTeachMe} iTeachThem={iTeachThem} skills={skills} partner={user} />
 

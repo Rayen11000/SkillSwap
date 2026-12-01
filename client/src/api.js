@@ -40,23 +40,26 @@ export async function getAccount() {
 export const getAuthOptions = () => call("/auth/options");
 export const logIn = (credentials) => call("/auth/login", "POST", credentials).then((data) => data.user);
 export const signUp = (details) => call("/auth/signup", "POST", details).then((data) => data.user);
-export const quickLogIn = () => call("/auth/quick", "POST", {}).then((data) => data.user);
+// as: "admin" for the demo admin, otherwise the demo user.
+export const quickLogIn = (as) => call("/auth/quick", "POST", { as }).then((data) => data.user);
 export const logOut = () => call("/auth/logout", "POST", {});
 
 // ---------- Data ----------
 // Everything the app needs once logged in, loaded in parallel.
 export async function loadAll() {
-  const [categories, skills, skillOptions, users, practicePartners, requests, sessions, reviews] = await Promise.all([
+  const [categories, skills, skillOptions, reportReasons, blocks, users, practicePartners, requests, sessions, reviews] = await Promise.all([
     call("/categories"),
     call("/skills"),
     call("/skill-options"),
+    call("/report-reasons"),
+    getBlocks(),
     call("/users"),
     getPracticePartners(),
     call("/requests"),
     call("/sessions"),
     call("/reviews"),
   ]);
-  return { categories, skills, skillOptions, users, practicePartners, requests, sessions, reviews };
+  return { categories, skills, skillOptions, reportReasons, blocks, users, practicePartners, requests, sessions, reviews };
 }
 
 export const getPracticePartners = () => call("/practice");
@@ -71,3 +74,20 @@ export const respondToRequest = (requestId, status) => call(`/requests/${request
 export const createSession = (draft) => call("/sessions", "POST", draft);
 export const completeSession = (sessionId) => call(`/sessions/${sessionId}`, "PATCH", { status: "completed" });
 export const createReview = (draft) => call("/reviews", "POST", draft);
+export const createReport = (draft) => call("/reports", "POST", draft);
+export const getBlocks = () => call("/blocks");
+export const blockUser = (userId) => call("/blocks", "POST", { userId });
+export const unblockUser = (userId) => call(`/blocks/${userId}`, "DELETE", {});
+
+// ---------- Admin ----------
+// Lists answer { items, total, page, pages }.
+const query = (params) => new URLSearchParams(params).toString();
+export const getAdminStats = () => call("/admin/stats");
+export const getAdminUsers = (search, page) => call(`/admin/users?${query({ search, page })}`);
+export const setUserBanned = (userId, banned, reason) => call(`/admin/users/${userId}`, "PATCH", { banned, reason });
+export const removeUserPhoto = (userId) => call(`/admin/users/${userId}/photo`, "DELETE", {});
+export const getAdminReports = (status, page) => call(`/admin/reports?${query({ status, page })}`);
+export const closeReport = (reportId, status) => call(`/admin/reports/${reportId}`, "PATCH", { status });
+export const getAdminReviews = (page) => call(`/admin/reviews?${query({ page })}`);
+export const deleteReview = (reviewId) => call(`/admin/reviews/${reviewId}`, "DELETE", {});
+export const getAdminLog = (page) => call(`/admin/log?${query({ page })}`);

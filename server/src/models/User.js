@@ -13,13 +13,13 @@ const skillEntrySchema = new mongoose.Schema(
   { _id: false }
 );
 
-// email and passwordHash are private: they are never included in API responses
+// email, passwordHash, role and banned are private: they are never included in API responses
 // (passwordHash isn't even loaded unless a query asks for it with .select("+passwordHash")).
 const userOptions = {
   ...schemaOptions,
   toJSON: {
     transform(doc, ret) {
-      const { _id, email, passwordHash, ...rest } = ret;
+      const { _id, email, passwordHash, role, banned, ...rest } = ret;
       return { id: _id, ...rest };
     },
   },
@@ -36,6 +36,9 @@ const userSchema = new mongoose.Schema(
     skillsToTeach: { type: [skillEntrySchema], default: [] },
     skillsToLearn: { type: [skillEntrySchema], default: [] },
     location: { type: String, default: "" },
+    // Only the seed creates admins; no route sets this.
+    role: { type: String, enum: ["user", "admin"], default: "user", index: true },
+    banned: { type: Boolean, default: false, index: true },
     joinedAt: { type: String, required: true }, // "YYYY-MM-DD"
   },
   userOptions

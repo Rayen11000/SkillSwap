@@ -1,7 +1,7 @@
 import { Router } from "express";
 import Category from "../models/Category.js";
 import Skill from "../models/Skill.js";
-import { LANGUAGES, LEVELS } from "../constants.js";
+import { LANGUAGES, LEVELS, REPORT_REASONS } from "../constants.js";
 
 const router = Router();
 
@@ -20,6 +20,11 @@ router.get("/skills", async (req, res) => {
 // GET /api/skill-options -> { languages: [...], levels: [...] }
 router.get("/skill-options", (req, res) => {
   res.json({ languages: LANGUAGES, levels: LEVELS });
+});
+
+// GET /api/report-reasons -> [{ value, label }]
+router.get("/report-reasons", (req, res) => {
+  res.json(REPORT_REASONS);
 });
 
 export default router;

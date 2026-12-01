@@ -1,4 +1,4 @@
-// Pill showing a request or session status, or that it's a practice (not a swap). Colour always comes with a text label.
+// Pill showing a request or session status, that it's a practice (not a swap), a report's status, or an account's. Colour always comes with a text label.
 const LABELS = {
   pending: "Pending",
   accepted: "Accepted",
@@ -6,6 +6,11 @@ const LABELS = {
   upcoming: "Upcoming",
   completed: "Completed",
   practice: "Practice",
+  open: "Open",
+  resolved: "Resolved",
+  dismissed: "Dismissed",
+  banned: "Banned",
+  admin: "Admin",
 };
 
 function StatusBadge({ status }) {

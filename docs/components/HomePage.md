@@ -30,3 +30,4 @@ Parent: `App`. Children: `MatchCard`, `Avatar`, `RatingStars`.
 ## Notes / future backend changes
 - The four step texts are UI copy, not data, so they stay in the component.
 - When auth exists, logged-out visitors would see a sign-up version of this page.
+- Passes `onReport` to the cards.

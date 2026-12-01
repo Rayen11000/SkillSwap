@@ -28,3 +28,4 @@ Parents: `MatchesPage`, `HomePage`. Children: `Avatar`, `RatingStars`, `StatusBa
 - Request swap shows only when there's no request yet or the last one was declined.
 - Later: matches from GET /api/users/:id/matches.
 - Passes the partner user to SwapSkills. Ranking uses score, then fit (language and level), then rating.
+- `onReport(user)` opens the report page (flag button).

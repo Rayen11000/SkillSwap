@@ -22,9 +22,13 @@ function SessionsPage({ sessions, requests, reviews, users, skills, currentUserI
   const [reviewingSessionId, setReviewingSessionId] = useState(null);
 
   const todayISO = getTodayISO();
-  const { upcoming, past } = getSessionsForUser(sessions, currentUserId);
-  const toSchedule = getRequestsToSchedule(requests, sessions, currentUserId);
-  const schedulingRequest = requests.find((r) => r.id === schedulingRequestId) || null;
+  // A partner who just became hidden (blocked, banned) has no profile to show.
+  const hasPartner = (item) => Boolean(getUserById(users, getPartnerId(item, currentUserId)));
+  const visibleRequests = requests.filter(hasPartner);
+  const visibleSessions = sessions.filter((s) => hasPartner(s) && visibleRequests.some((r) => r.id === s.requestId));
+  const { upcoming, past } = getSessionsForUser(visibleSessions, currentUserId);
+  const toSchedule = getRequestsToSchedule(visibleRequests, visibleSessions, currentUserId);
+  const schedulingRequest = visibleRequests.find((r) => r.id === schedulingRequestId) || null;
   const skillById = (id) => skills.find((s) => s.id === id) || { name: "Unknown skill" };
   const requestById = (id) => requests.find((r) => r.id === id);
   const toReview = past.filter((s) => !getReviewBy(reviews, s.id, currentUserId)).length;
