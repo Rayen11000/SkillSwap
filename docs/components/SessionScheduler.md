@@ -29,3 +29,4 @@ Parent: `SessionsPage`. Children: `Avatar`, `ChoiceChips`.
 
 ## Notes / future backend changes
 - Later: POST /api/sessions; possibly propose/confirm between both users.
+- Wording follows `request.type`.

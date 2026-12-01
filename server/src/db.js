@@ -6,7 +6,8 @@ import mongoose from "mongoose";
 const FALLBACK_DNS = ["1.1.1.1", "8.8.8.8"];
 
 async function connect(uri) {
-  const options = { serverSelectionTimeoutMS: 10000 };
+  // DB_NAME picks another database on the same cluster (e.g. skillswap_dev) without editing the connection string.
+  const options = { serverSelectionTimeoutMS: 10000, dbName: process.env.DB_NAME || undefined };
   try {
     await mongoose.connect(uri, options);
   } catch (error) {

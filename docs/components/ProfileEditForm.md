@@ -30,3 +30,4 @@ Parent: `ProfilePage`. Children: `PhotoField`, `SkillPicker`.
 ## Notes / future backend changes
 - Validation lives in `utils/userUtils.js` (`validateProfile`) so the backend can reuse it.
 - Saving calls `PUT /api/users/:id`, then `POST /api/users/:id/photo` when a file was chosen. The form stays open if either fails.
+- `skillOptions` (`{ languages, levels }`) is passed to both pickers; `skillsToTeach` / `skillsToLearn` are entries `{ skillId, language, level }`.

@@ -18,6 +18,16 @@ const withMongoId = (items) => items.map(({ id, ...rest }) => ({ _id: id, ...res
 
 await connectDb();
 
+// Seeding wipes everything, so it only runs on development databases.
+const dbName = mongoose.connection.name;
+if (!/_(dev|test)$/.test(dbName)) {
+  console.error(`
+✖ Refusing to seed "${dbName}": seeding deletes all its data. Set DB_NAME in server/.env to a name ending in _dev or _test.
+`);
+  await mongoose.disconnect();
+  process.exit(1);
+}
+
 const seedPassword = process.env.SEED_PASSWORD || "skillswap123";
 const demoUsers = await Promise.all(
   withMongoId(users).map(async (user) => ({ ...user, passwordHash: await hashPassword(seedPassword) }))

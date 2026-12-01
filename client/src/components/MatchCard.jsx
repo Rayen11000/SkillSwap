@@ -8,7 +8,6 @@ import SwapSkills from "./SwapSkills.jsx";
 // requestStatus: null (no request yet) | "pending" | "accepted" | "rejected"
 function MatchCard({ match, skills, requestStatus, onOpenProfile, onRequest }) {
   const { user, rating, score, theyTeachMe, iTeachThem } = match;
-  const firstName = user.name.split(" ")[0];
   const canRequest = !requestStatus || requestStatus === "rejected";
 
   return (
@@ -34,7 +33,7 @@ function MatchCard({ match, skills, requestStatus, onOpenProfile, onRequest }) {
 
       <RatingStars average={rating.average} count={rating.count} />
 
-      <SwapSkills theyTeachMe={theyTeachMe} iTeachThem={iTeachThem} skills={skills} partnerName={firstName} />
+      <SwapSkills theyTeachMe={theyTeachMe} iTeachThem={iTeachThem} skills={skills} partner={user} />
 
       <footer className="match-card__foot">
         {requestStatus && requestStatus !== "rejected" ? (

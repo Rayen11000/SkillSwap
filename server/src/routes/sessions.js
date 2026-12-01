@@ -28,6 +28,7 @@ router.post("/", async (req, res) => {
 
   const session = await Session.create({
     requestId,
+    type: request.type,
     participants: [request.fromUserId, request.toUserId],
     date,
     time,

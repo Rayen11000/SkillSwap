@@ -96,7 +96,9 @@ function SessionsPage({ sessions, requests, reviews, users, skills, currentUserI
                     <div className="to-schedule__text">
                       <strong>{partner.name}</strong>
                       <span className="muted">
-                        {skillById(sides.iTeach).name} for {skillById(sides.iLearn).name}
+                        {request.type === "practice"
+                          ? `Practise ${skillById(sides.iLearn).name} together`
+                          : `${skillById(sides.iTeach).name} for ${skillById(sides.iLearn).name}`}
                       </span>
                     </div>
                     <button type="button" className="btn btn--primary" onClick={() => onStartScheduling(request.id)}>

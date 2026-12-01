@@ -25,3 +25,4 @@ Parents: `MatchCard`, `ProfilePage`. Children: `SkillChip`.
 
 ## Notes / future backend changes
 - Inputs come from `calculateMatchScore`.
+- Takes `partner` (user) instead of `partnerName`: shows the partner's language and level for each skill.

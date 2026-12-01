@@ -33,7 +33,9 @@ function App() {
   const [currentUserId, setCurrentUserId] = useState(null);
   const [skills, setSkills] = useState([]);
   const [skillCategories, setSkillCategories] = useState([]);
+  const [skillOptions, setSkillOptions] = useState({ languages: [], levels: [] });
   const [users, setUsers] = useState([]);
+  const [practicePartners, setPracticePartners] = useState([]);
   const [requests, setRequests] = useState([]);
   const [sessions, setSessions] = useState([]);
   const [reviews, setReviews] = useState([]);
@@ -42,6 +44,8 @@ function App() {
   const [viewedUserId, setViewedUserId] = useState(null);
   const [previousPage, setPreviousPage] = useState("home");
   const [requestTargetId, setRequestTargetId] = useState(null);
+  const [requestType, setRequestType] = useState("swap"); // "swap" | "practice"
+  const [matchesTab, setMatchesTab] = useState("swap"); // "swap" | "practice"
   const [requestsTab, setRequestsTab] = useState("received");
   const [schedulingRequestId, setSchedulingRequestId] = useState(null);
   const [notice, setNotice] = useState(null);
@@ -93,7 +97,9 @@ function App() {
       .then((data) => {
         setSkills(data.skills);
         setSkillCategories(data.categories);
+        setSkillOptions(data.skillOptions);
         setUsers(data.users);
+        setPracticePartners(data.practicePartners);
         setRequests(data.requests);
         setSessions(data.sessions);
         setReviews(data.reviews);
@@ -111,12 +117,14 @@ function App() {
     setCurrentUserId(null);
     setViewedUserId(null);
     setUsers([]);
+    setPracticePartners([]);
     setRequests([]);
     setSessions([]);
     setReviews([]);
     setRequestTargetId(null);
     setSchedulingRequestId(null);
     setRequestsTab("received");
+    setMatchesTab("swap");
     setActivePage("home");
     setPhase("guest");
     if (message) showNotice(message);
@@ -174,7 +182,8 @@ function App() {
     setActivePage("profile");
   }
 
-  function startRequest(userId) {
+  function startRequest(userId, type = "swap") {
+    setRequestType(type);
     setPreviousPage(activePage);
     setRequestTargetId(userId);
     setActivePage("request");
@@ -210,6 +219,14 @@ function App() {
         saved = await api.uploadPhoto(textSaved.id, photoFile);
       }
       setUsers((all) => all.map((user) => (user.id === saved.id ? saved : user)));
+      // The learning list decides who can practise together, so ask the server again.
+      // The profile is saved either way, so a failure here only leaves the old list on screen.
+      try {
+        setPracticePartners(await api.getPracticePartners());
+      } catch {
+        showNotice("Profile saved, but practice partners couldn't be refreshed.", "error");
+        return true;
+      }
       showNotice("Profile saved");
       return true;
     } catch (error) {
@@ -354,6 +371,8 @@ function App() {
           users={users}
           skills={skills}
           categories={skillCategories}
+          skillOptions={skillOptions}
+          practicePartners={practicePartners}
           reviews={reviews}
           requests={requests}
           onSaveProfile={handleSaveProfile}
@@ -369,8 +388,11 @@ function App() {
           currentUserId={currentUserId}
           skills={skills}
           categories={skillCategories}
+          practicePartners={practicePartners}
           reviews={reviews}
           requests={requests}
+          tab={matchesTab}
+          onTabChange={setMatchesTab}
           onOpenProfile={openProfile}
           onRequest={startRequest}
         />
@@ -380,6 +402,8 @@ function App() {
         <RequestPage
           currentUser={currentUser}
           partner={requestTarget}
+          type={requestType}
+          practiceSkills={(practicePartners.find((p) => p.userId === requestTargetId) || { skills: [] }).skills}
           skills={skills}
           reviews={reviews}
           onSend={handleSendRequest}

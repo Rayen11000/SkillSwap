@@ -2,6 +2,8 @@
 // validateSession, validateReview) so the server never trusts the browser alone.
 // Each returns the first problem as a string, or null when the input is valid.
 
+import { LANGUAGES, LEVELS } from "./constants.js";
+
 const URL_PATTERN = /^https?:\/\/\S+$/;
 
 export function getTodayISO() {
@@ -12,7 +14,8 @@ export function getTodayISO() {
 }
 
 const isText = (value) => typeof value === "string";
-const isIdList = (value) => Array.isArray(value) && value.every(isText);
+const isSkillEntry = (value) => value !== null && typeof value === "object" && isText(value.skillId);
+const isSkillList = (value) => Array.isArray(value) && value.every(isSkillEntry);
 
 // currentPhoto: the photo already saved. An uploaded photo's path can be kept as it is but never typed in,
 // so nobody can point their profile at (and later delete) someone else's file.
@@ -25,12 +28,14 @@ export function checkProfile(profile, validSkillIds, currentPhoto = "") {
   if (photo && photo !== currentPhoto && !URL_PATTERN.test(photo)) {
     return "Use a full image link starting with http:// or https://.";
   }
-  if (!isIdList(profile.skillsToTeach) || profile.skillsToTeach.length === 0) return "Pick at least one skill you can teach.";
-  if (!isIdList(profile.skillsToLearn) || profile.skillsToLearn.length === 0) return "Pick at least one skill you want to learn.";
+  if (!isSkillList(profile.skillsToTeach) || profile.skillsToTeach.length === 0) return "Pick at least one skill you can teach.";
+  if (!isSkillList(profile.skillsToLearn) || profile.skillsToLearn.length === 0) return "Pick at least one skill you want to learn.";
   const all = [...profile.skillsToTeach, ...profile.skillsToLearn];
-  if (all.some((id) => !validSkillIds.has(id))) return "One of the selected skills doesn't exist.";
-  if (profile.skillsToTeach.some((id) => profile.skillsToLearn.includes(id))) {
-    return "A skill can't be in both your teach and learn lists.";
+  if (all.some((entry) => !validSkillIds.has(entry.skillId))) return "One of the selected skills doesn't exist.";
+  if (all.some((entry) => !LANGUAGES.includes(entry.language))) return "Choose a language for each skill.";
+  if (all.some((entry) => !LEVELS.includes(entry.level))) return "Choose a level for each skill.";
+  if (new Set(all.map((entry) => entry.skillId)).size !== all.length) {
+    return "Each skill can be listed once, either to teach or to learn.";
   }
   return null;
 }

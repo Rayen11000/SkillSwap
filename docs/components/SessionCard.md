@@ -32,3 +32,4 @@ Parent: `SessionsPage`. Children: `Avatar`, `RatingStars`, `ReviewForm` (via chi
 
 ## Notes / future backend changes
 - No status badge: the Upcoming / Past headings already say it.
+- Practice sessions show a Practice badge and "Practise X together".

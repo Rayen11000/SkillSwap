@@ -4,7 +4,7 @@ import SkillPicker from "./SkillPicker.jsx";
 import { validateProfile } from "../utils/userUtils.js";
 
 // Edits the logged-in user's profile. Works on a local draft; nothing changes until Save.
-function ProfileEditForm({ user, skills, categories, onSave, onCancel }) {
+function ProfileEditForm({ user, skills, categories, skillOptions, onSave, onCancel }) {
   const [draft, setDraft] = useState({
     name: user.name,
     bio: user.bio,
@@ -16,6 +16,8 @@ function ProfileEditForm({ user, skills, categories, onSave, onCancel }) {
   const [photoFile, setPhotoFile] = useState(null);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+
+  const idsOf = (entries) => entries.map((entry) => entry.skillId);
 
   function updateField(field, value) {
     setDraft({ ...draft, [field]: value });
@@ -99,11 +101,12 @@ function ProfileEditForm({ user, skills, categories, onSave, onCancel }) {
         hint="Skills you picked to learn are greyed out here."
         skills={skills}
         categories={categories}
-        selectedIds={draft.skillsToTeach}
-        blockedIds={draft.skillsToLearn}
+        skillOptions={skillOptions}
+        entries={draft.skillsToTeach}
+        blockedIds={idsOf(draft.skillsToLearn)}
         variant="teach"
         error={errors.skillsToTeach}
-        onChange={(ids) => updateField("skillsToTeach", ids)}
+        onChange={(entries) => updateField("skillsToTeach", entries)}
       />
 
       <SkillPicker
@@ -111,11 +114,12 @@ function ProfileEditForm({ user, skills, categories, onSave, onCancel }) {
         hint="Skills you picked to teach are greyed out here."
         skills={skills}
         categories={categories}
-        selectedIds={draft.skillsToLearn}
-        blockedIds={draft.skillsToTeach}
+        skillOptions={skillOptions}
+        entries={draft.skillsToLearn}
+        blockedIds={idsOf(draft.skillsToTeach)}
         variant="learn"
         error={errors.skillsToLearn}
-        onChange={(ids) => updateField("skillsToLearn", ids)}
+        onChange={(entries) => updateField("skillsToLearn", entries)}
       />
 
       <div className="form__actions">

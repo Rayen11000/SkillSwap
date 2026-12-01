@@ -15,22 +15,22 @@ export function getPartnerId(item, meId) {
   return item.fromUserId === meId ? item.toUserId : item.fromUserId;
 }
 
-// The most recent request between two users (either direction), or null.
-export function getLatestRequestBetween(requests, userA, userB) {
+// The most recent request of one type between two users (either direction), or null.
+export function getLatestRequestBetween(requests, userA, userB, type = "swap") {
   return (
     requests
       .filter(
         (r) =>
-          (r.fromUserId === userA && r.toUserId === userB) ||
-          (r.fromUserId === userB && r.toUserId === userA)
+          r.type === type &&
+          ((r.fromUserId === userA && r.toUserId === userB) || (r.fromUserId === userB && r.toUserId === userA))
       )
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] || null
   );
 }
 
-// A user can send a new request unless one is already pending or accepted.
-export function canRequestExchange(requests, meId, otherId) {
-  const latest = getLatestRequestBetween(requests, meId, otherId);
+// A user can send a new request unless one of that type is already pending or accepted.
+export function canRequestExchange(requests, meId, otherId, type = "swap") {
+  const latest = getLatestRequestBetween(requests, meId, otherId, type);
   return !latest || latest.status === "rejected";
 }
 
@@ -51,6 +51,7 @@ export function countByStatus(requests) {
 }
 
 // What each side teaches in a request, from `meId`'s point of view.
+// In a practice request both sides are the same skill.
 export function getSwapSides(request, meId) {
   const iSent = request.fromUserId === meId;
   return {

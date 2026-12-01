@@ -8,11 +8,17 @@ import { calculateMatchScore } from "../utils/matchUtils.js";
 import { validateRequest } from "../utils/exchangeUtils.js";
 
 // Feature 3: compose an exchange request to one partner. Only skills that line up can be picked.
-function RequestPage({ currentUser, partner, skills, reviews, onSend, onCancel }) {
+// type "swap": pick what you teach and what you learn. type "practice": pick one skill you're both learning.
+// practiceSkills: [{ skillId, language, myLevel, theirLevel }] shared with this partner.
+function RequestPage({ currentUser, partner, type, practiceSkills, skills, reviews, onSend, onCancel }) {
   const { theyTeachMe, iTeachThem } = calculateMatchScore(currentUser, partner);
+  const isPractice = type === "practice";
+  // In a practice both sides are the same skill.
+  const offerIds = isPractice ? practiceSkills.map((s) => s.skillId) : iTeachThem;
+  const wantIds = isPractice ? offerIds : theyTeachMe;
   const [draft, setDraft] = useState({
-    skillOffered: iTeachThem.length === 1 ? iTeachThem[0] : "",
-    skillWanted: theyTeachMe.length === 1 ? theyTeachMe[0] : "",
+    skillOffered: offerIds.length === 1 ? offerIds[0] : "",
+    skillWanted: wantIds.length === 1 ? wantIds[0] : "",
     message: "",
   });
   const [errors, setErrors] = useState({});
@@ -22,13 +28,13 @@ function RequestPage({ currentUser, partner, skills, reviews, onSend, onCancel }
   const rating = getAverageRating(reviews, partner.id);
   const toOptions = (ids) => getSkillsByIds(skills, ids).map((s) => ({ value: s.id, label: s.name }));
   const skillName = (id) => (skills.find((s) => s.id === id) || {}).name;
-  const canSwap = iTeachThem.length > 0 && theyTeachMe.length > 0;
+  const canSend = offerIds.length > 0 && wantIds.length > 0;
 
   // Step 1: validate, then show the confirmation summary. Step 2: confirm sends the request.
   function handleSubmit(event) {
     event.preventDefault();
     if (confirming) {
-      onSend({ toUserId: partner.id, ...draft, message: draft.message.trim() });
+      onSend({ toUserId: partner.id, type, ...draft, message: draft.message.trim() });
       return;
     }
     const found = validateRequest(draft);
@@ -47,7 +53,7 @@ function RequestPage({ currentUser, partner, skills, reviews, onSend, onCancel }
 
         <form className="card form" onSubmit={handleSubmit} noValidate aria-labelledby="request-title">
           <div className="form__intro">
-            <h1 id="request-title" className="form__title">Request a swap with {firstName}</h1>
+            <h1 id="request-title" className="form__title">{isPractice ? `Practise with ${firstName}` : `Request a swap with ${firstName}`}</h1>
             <div className="person-line">
               <Avatar src={partner.photo} name={partner.name} size="md" />
               <div>
@@ -57,18 +63,24 @@ function RequestPage({ currentUser, partner, skills, reviews, onSend, onCancel }
             </div>
           </div>
 
-          {!canSwap ? (
-            <p className="empty">Your skills don't line up with {firstName}'s right now, so a swap isn't possible.</p>
+          {!canSend ? (
+            <p className="empty">
+              {isPractice
+                ? `You and ${firstName} aren't learning the same skill in the same language at a similar level right now.`
+                : `Your skills don't line up with ${firstName}'s right now, so a swap isn't possible.`}
+            </p>
           ) : confirming ? (
             <div className="confirm" role="region" aria-live="polite" aria-label="Check your request">
               <p className="confirm__lead">Check your request before sending it to {firstName}.</p>
               <dl className="confirm__list">
+                {!isPractice && (
+                  <div>
+                    <dt>You'll teach</dt>
+                    <dd>{skillName(draft.skillOffered)}</dd>
+                  </div>
+                )}
                 <div>
-                  <dt>You'll teach</dt>
-                  <dd>{skillName(draft.skillOffered)}</dd>
-                </div>
-                <div>
-                  <dt>{firstName} teaches you</dt>
+                  <dt>{isPractice ? "You'll practise together" : `${firstName} teaches you`}</dt>
                   <dd>{skillName(draft.skillWanted)}</dd>
                 </div>
                 <div>
@@ -79,20 +91,22 @@ function RequestPage({ currentUser, partner, skills, reviews, onSend, onCancel }
             </div>
           ) : (
             <>
-              <ChoiceChips
-                name="skillOffered"
-                legend={`You'll teach ${firstName}`}
-                options={toOptions(iTeachThem)}
-                value={draft.skillOffered}
-                onChange={(v) => setDraft({ ...draft, skillOffered: v })}
-                error={errors.skillOffered}
-              />
+              {!isPractice && (
+                <ChoiceChips
+                  name="skillOffered"
+                  legend={`You'll teach ${firstName}`}
+                  options={toOptions(offerIds)}
+                  value={draft.skillOffered}
+                  onChange={(v) => setDraft({ ...draft, skillOffered: v })}
+                  error={errors.skillOffered}
+                />
+              )}
               <ChoiceChips
                 name="skillWanted"
-                legend={`${firstName} teaches you`}
-                options={toOptions(theyTeachMe)}
+                legend={isPractice ? "You'll practise together" : `${firstName} teaches you`}
+                options={toOptions(wantIds)}
                 value={draft.skillWanted}
-                onChange={(v) => setDraft({ ...draft, skillWanted: v })}
+                onChange={(v) => setDraft({ ...draft, skillWanted: v, ...(isPractice ? { skillOffered: v } : {}) })}
                 variant="learn"
                 error={errors.skillWanted}
               />
@@ -125,7 +139,7 @@ function RequestPage({ currentUser, partner, skills, reviews, onSend, onCancel }
                 Cancel
               </button>
             )}
-            {canSwap && (
+            {canSend && (
               <button type="submit" className="btn btn--primary">
                 {confirming ? "Confirm and send" : "Send request"}
               </button>

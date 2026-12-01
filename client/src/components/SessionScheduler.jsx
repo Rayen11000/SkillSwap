@@ -34,7 +34,10 @@ function SessionScheduler({ request, partner, iTeach, iLearn, todayISO, onSchedu
         <div className="person-line">
           <Avatar src={partner.photo} name={partner.name} size="md" />
           <p>
-            With <strong>{partner.name}</strong>. You teach {iTeach.name}, you learn {iLearn.name}.
+            With <strong>{partner.name}</strong>.{" "}
+            {request.type === "practice"
+              ? `Practise ${iLearn.name} together.`
+              : `You teach ${iTeach.name}, you learn ${iLearn.name}.`}
           </p>
         </div>
       </div>

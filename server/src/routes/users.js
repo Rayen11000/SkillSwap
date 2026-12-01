@@ -8,6 +8,9 @@ import { saveAvatar, deleteAvatar } from "../storage.js";
 
 const router = Router();
 
+// Keeps only the known fields of each skill.
+const cleanSkills = (list) => list.map(({ skillId, language, level }) => ({ skillId, language, level }));
+
 // GET /api/users -> every user (public profiles)
 router.get("/", async (req, res) => {
   res.json(await User.find());
@@ -25,7 +28,14 @@ router.put("/:id", async (req, res) => {
   if (problem) throw badRequest(problem);
 
   const oldPhoto = user.photo;
-  user.set({ name: name.trim(), bio, photo: photo.trim(), location: location.trim(), skillsToTeach, skillsToLearn });
+  user.set({
+    name: name.trim(),
+    bio,
+    photo: photo.trim(),
+    location: location.trim(),
+    skillsToTeach: cleanSkills(skillsToTeach),
+    skillsToLearn: cleanSkills(skillsToLearn),
+  });
   await user.save();
   // Photo removed or replaced by a link: the uploaded file is no longer used.
   if (user.photo !== oldPhoto) await deleteAvatar(user._id, oldPhoto);

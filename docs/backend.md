@@ -8,7 +8,7 @@ The API lives in `server/`. It stores everything in MongoDB (Atlas) and the Reac
 # one time
 cd server && npm install
 # put your connection string in server/.env (MONGODB_URI), then:
-npm run seed      # fills the database with the starter data from client/src/data.js (wipes SkillSwap collections first,
+npm run seed      # only on databases ending in _dev or _test: fills the database with the starter data from client/src/data.js (wipes SkillSwap collections first,
                   # including accounts created on the site). Demo users log in with their data.js email + SEED_PASSWORD
 
 # every time (two terminals)
@@ -23,6 +23,7 @@ Production-style: `cd client && npm run build`, then `cd server && npm start` se
 | Name | Meaning |
 |---|---|
 | `MONGODB_URI` | Atlas connection string, including the database name `/skillswap` |
+| `DB_NAME` | Database to use, overriding the name in `MONGODB_URI`. `skillswap_dev` for development |
 | `PORT` | API port (default 4000; the Vite proxy points here) |
 | `QUICK_LOGIN_USER_ID` | Account the "Quick access" button logs into (`u1`). Remove it to hide the button; it's always off when `NODE_ENV=production` |
 | `SEED_PASSWORD` | Password `npm run seed` gives every demo user (default `skillswap123`) |
@@ -37,6 +38,8 @@ Production-style: `cd client && npm run build`, then `cd server && npm start` se
 - `src/auth.js` — password hashing (scrypt), login sessions, the `requireAuth` middleware, failed-login limiter.
 - `src/upload.js` — Multer (memory only) + sharp: checks and rebuilds uploaded photos.
 - `src/storage.js` — saves and deletes photo files in `server/uploads/avatars/` (git-ignored). The only file to change for Cloudinary.
+- `src/constants.js` — languages, levels, request types. `src/matching.js` — practice rules.
+- `src/migrateSkills.js` — moves old data to structured skills. `npm run migrate:skills` is a dry run; add `-- --apply` to change data. The server refuses to start on unmigrated data.
 - `src/models/` — `Category`, `Skill`, `User`, `ExchangeRequest`, `Session`, `Review`, `AuthSession`. `_id` is our string id (`u1`, `r3`, …); JSON output renames it to `id`, so responses have the same shape as `data.js`.
 - `src/routes/` — one file per resource.
 - `src/validation.js` — server-side copies of the client validators (the server never trusts the browser).
@@ -66,11 +69,13 @@ All errors are `{ "error": "message" }` with a 400 / 401 / 403 / 404 / 409 / 415
 | POST | `/api/auth/logout` | `{}` | ends the session |
 | GET | `/api/categories` | | category names in display order |
 | GET | `/api/skills` | | all skills |
+| GET | `/api/skill-options` | | `{ languages, levels }` |
+| GET | `/api/practice` | | practice partners: learning the same skill, in the same session language (required), at the same or adjacent level. `[{ userId, skills: [{ skillId, language, myLevel, theirLevel }] }]` |
 | GET | `/api/users` | | all users |
-| PUT | `/api/users/:id` | name, bio, photo, location, skillsToTeach, skillsToLearn | own profile only; same rules as `validateProfile`; no skill in both lists; `photo` is empty, an http(s) link, or your unchanged uploaded path |
+| PUT | `/api/users/:id` | name, bio, photo, location, skillsToTeach, skillsToLearn | own profile only; same rules as `validateProfile`; skills are `{ skillId, language, level }` with a known language and level; each skill listed once; `photo` is empty, an http(s) link, or your unchanged uploaded path |
 | POST | `/api/users/:id/photo` | multipart, one file in `photo`, header `X-Requested-With: SkillSwap` | own profile only; jpg/png/webp (type, extension and real content checked); max 5 MB; saved as 400×400 webp; deletes the old upload |
 | GET | `/api/requests` | | requests the current user sent or received |
-| POST | `/api/requests` | toUserId, skillOffered, skillWanted, message | skills must line up both ways; message 1–300; no pending/accepted request between the pair |
+| POST | `/api/requests` | toUserId, type, skillOffered, skillWanted, message | `type` swap (default): skills must line up both ways. practice: same skill on both sides, must be in your shared practice skills. message 1–300; no pending/accepted request **of that type** between the pair |
 | PATCH | `/api/requests/:id` | status: accepted \| rejected | receiver only; request must be pending |
 | GET | `/api/sessions` | | sessions the current user is in |
 | POST | `/api/sessions` | requestId, date, time, format, location, link | accepted request you're in; no other upcoming session for it; date ≥ today |

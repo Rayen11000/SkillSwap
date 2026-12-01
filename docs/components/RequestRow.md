@@ -31,3 +31,4 @@ Parent: `RequestsPage`. Children: `Avatar`, `StatusBadge`.
 
 ## Notes / future backend changes
 - None.
+- Practice requests show a Practice badge and "Practise X together".

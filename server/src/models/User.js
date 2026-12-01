@@ -1,5 +1,17 @@
 import mongoose from "mongoose";
 import { schemaOptions, idField } from "./shared.js";
+import { LANGUAGES, LEVELS } from "../constants.js";
+
+// One skill a user teaches or learns. The name and category come from the Skill with this id.
+// language: what the session is held in.
+const skillEntrySchema = new mongoose.Schema(
+  {
+    skillId: { type: String, required: true },
+    language: { type: String, enum: LANGUAGES, required: true },
+    level: { type: String, enum: LEVELS, required: true },
+  },
+  { _id: false }
+);
 
 // email and passwordHash are private: they are never included in API responses
 // (passwordHash isn't even loaded unless a query asks for it with .select("+passwordHash")).
@@ -21,12 +33,15 @@ const userSchema = new mongoose.Schema(
     passwordHash: { type: String, required: true, select: false },
     bio: { type: String, default: "", maxlength: 280 },
     photo: { type: String, default: "" },
-    skillsToTeach: { type: [String], default: [] },
-    skillsToLearn: { type: [String], default: [] },
+    skillsToTeach: { type: [skillEntrySchema], default: [] },
+    skillsToLearn: { type: [skillEntrySchema], default: [] },
     location: { type: String, default: "" },
     joinedAt: { type: String, required: true }, // "YYYY-MM-DD"
   },
   userOptions
 );
+
+// Used to find practice partners.
+userSchema.index({ "skillsToLearn.skillId": 1, "skillsToLearn.language": 1 });
 
 export default mongoose.model("User", userSchema);

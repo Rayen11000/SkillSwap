@@ -1,6 +1,7 @@
 import { Router } from "express";
 import Category from "../models/Category.js";
 import Skill from "../models/Skill.js";
+import { LANGUAGES, LEVELS } from "../constants.js";
 
 const router = Router();
 
@@ -14,6 +15,11 @@ router.get("/categories", async (req, res) => {
 router.get("/skills", async (req, res) => {
   const skills = await Skill.find();
   res.json(skills);
+});
+
+// GET /api/skill-options -> { languages: [...], levels: [...] }
+router.get("/skill-options", (req, res) => {
+  res.json({ languages: LANGUAGES, levels: LEVELS });
 });
 
 export default router;

@@ -13,6 +13,24 @@ export function getSkillsByIds(skills, ids) {
     .filter(Boolean);
 }
 
+// The user's entry ({ skillId, language, level }) for a skill, or undefined.
+export function getSkillEntry(entries, skillId) {
+  return entries.find((entry) => entry.skillId === skillId);
+}
+
+// Joins a user's entries with the catalogue: [{ id, name, category, language, level }]. Drops unknown ids.
+export function getSkillsFromEntries(skills, entries) {
+  return entries.flatMap((entry) => {
+    const skill = skills.find((s) => s.id === entry.skillId);
+    return skill ? [{ ...skill, language: entry.language, level: entry.level }] : [];
+  });
+}
+
+// "beginner" -> "Beginner"
+export function formatLevel(level) {
+  return level ? level[0].toUpperCase() + level.slice(1) : "";
+}
+
 // Returns [{ category, skills: [...] }] in the order of `categories`.
 export function groupSkillsByCategory(skills, categories) {
   return categories
@@ -78,6 +96,9 @@ export function validateProfile(profile) {
   }
   if (profile.skillsToTeach.length === 0) errors.skillsToTeach = "Pick at least one skill you can teach.";
   if (profile.skillsToLearn.length === 0) errors.skillsToLearn = "Pick at least one skill you want to learn.";
+  const incomplete = (entry) => !entry.language || !entry.level;
+  if (profile.skillsToTeach.some(incomplete)) errors.skillsToTeach = "Choose a language and level for each skill.";
+  if (profile.skillsToLearn.some(incomplete)) errors.skillsToLearn = "Choose a language and level for each skill.";
   return errors;
 }
 

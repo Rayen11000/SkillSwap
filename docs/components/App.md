@@ -38,3 +38,4 @@ Parent: `main.jsx`. Children: `AuthPage`, `NavBar`, `HomePage`, `ProfilePage`, `
 - State is updated only after the server confirms, using the record it returns (server ids, server timestamps).
 - Profile and review forms close only when the save succeeded; errors show in the Toast.
 - Sign-up creates the account first, then uploads the photo; a failed photo never blocks the account.
+- State added: `skillOptions`, `practicePartners` (GET /api/practice, reloaded after saving the profile), `requestType`, `matchesTab`. `startRequest(userId, type)`.

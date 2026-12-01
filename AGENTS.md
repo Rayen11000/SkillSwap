@@ -88,10 +88,10 @@ All ids are strings (stored as Mongo `_id`, returned as `id`); dates are ISO str
 - `currentUserId`: string — the demo account used by Quick access (`"u1"`). The real logged-in user comes from `GET /api/auth/me`.
 - `skillCategories`: string[] — Languages, Music, Tech, Creative, Cooking, Fitness, Business.
 - `skills`: `{ id, name, category }` — 20 skills. Later: `GET /api/skills`.
-- `users`: `{ id, name, email (private, demo login), bio, photo (link or `/uploads/avatars/<userId>-<timestamp>.webp`), skillsToTeach: skillId[], skillsToLearn: skillId[], location, joinedAt }` — 11 users (u1 = Quick access account, 8 mutual matches for u1). In the DB users also have `passwordHash` (seed: `SEED_PASSWORD`); the API never returns `email` or `passwordHash` except your own email from `/api/auth/me`.
-- `exchangeRequests`: `{ id, fromUserId, toUserId, skillOffered, skillWanted, message, status: "pending"|"accepted"|"rejected", createdAt }` — 7 requests. `skillOffered` is what the sender teaches; `skillWanted` is what the sender wants to learn. Later: `GET/POST/PATCH /api/requests`.
-- `sessions`: `{ id, requestId, participants: userId[], date "YYYY-MM-DD", time "HH:MM", format: "online"|"in-person", location (in-person) | null, link (online) | null, status: "upcoming"|"completed" }` — 7 sessions. Later: `/api/sessions`.
-- `reviews`: `{ id, sessionId, reviewerId, revieweeId, rating 1–5, comment, createdAt }` — 7 reviews. Later: `/api/reviews`.
+- `users`: `{ id, name, email (private, demo login), bio, photo (link or `/uploads/avatars/<userId>-<timestamp>.webp`), skillsToTeach / skillsToLearn: `{ skillId, language, level }[]` (language = the session is held in; level beginner|intermediate|advanced), location, joinedAt }` — 11 users (u1 = Quick access account, 8 mutual matches for u1). In the DB users also have `passwordHash` (seed: `SEED_PASSWORD`); the API never returns `email` or `passwordHash` except your own email from `/api/auth/me`.
+- `exchangeRequests`: `{ id, fromUserId, toUserId, type: "swap"|"practice", skillOffered, skillWanted, message, status: "pending"|"accepted"|"rejected", createdAt }` — 10 requests. Practice: skillOffered === skillWanted. `skillOffered` is what the sender teaches; `skillWanted` is what the sender wants to learn. Later: `GET/POST/PATCH /api/requests`.
+- `sessions`: `{ id, requestId, type (copied from the request), participants: userId[], date "YYYY-MM-DD", time "HH:MM", format: "online"|"in-person", location (in-person) | null, link (online) | null, status: "upcoming"|"completed" }` — 9 sessions. Later: `/api/sessions`.
+- `reviews`: `{ id, sessionId, reviewerId, revieweeId, rating 1–5, comment, createdAt }` — 8 reviews. Later: `/api/reviews`.
 
 Derived values (average rating, match score, user's requests) are **computed** in `utils/`, never stored in `data.js`.
 
@@ -115,10 +115,11 @@ Derived values (average rating, match score, user's requests) are **computed** i
 - 2026-12-01: cleaned the project (removed macOS metadata, Chrome screenshot cache, old build), fixed the Atlas connection on Windows, profile/review forms keep their text when saving fails, non-string ids return 400.
 
 - 2026-12-01 **Phase 1 — Photo upload:** PhotoField (sign-up + profile), `POST /api/users/:id/photo`, Multer + sharp, `storage.js`.
+- 2026-12-01 **Phase 2 — Structured skills + practice:** skill entries with language and level, migration script, practice partners (`GET /api/practice`), `type` swap/practice on requests and sessions, seed guard, `DB_NAME`.
 
 **In progress**
 - Feature phases (stop after each for user testing): 1 photos · 2 structured skills + practice · 3 admin, reports, blocking · 4 swipe · 5 free/premium · 6 chat + notifications · 7 sessions, search, password reset/verification, badges.
-- The 11 demo users on Atlas `skillswap` have no email/password yet. NEVER seed that database: it holds real accounts. Use `skillswap_dev` (same cluster) from Phase 2; ask before changing `skillswap`.
+- Development uses `skillswap_dev` (`DB_NAME` in server/.env). The original `skillswap` isn't migrated and its 11 demo users have no email/password. NEVER seed that database: it holds real accounts. Ask before changing `skillswap` in any way.
 
 **Next (ideas, not started)**
 - Edit / cancel a scheduled session; propose-and-confirm times between both users.
@@ -167,3 +168,6 @@ Derived values (average rating, match score, user's requests) are **computed** i
 - 2026-12-01 — Photos: held in memory, rebuilt by sharp, only then written to disk. Clients can't set an `/uploads` path themselves; files are deleted only when the name starts with the owner's id.
 - 2026-12-01 — The JSON-only CSRF guard has one exception: the photo route, which needs `X-Requested-With: SkillSwap`.
 - 2026-12-01 — Git repo in `skillswap/`, one commit per phase.
+- 2026-12-01 — Skill level and language belong to the user's entry, not the catalogue. Swap: language and level only affect ranking (`fit`). Practice: same language required, level same or adjacent, computed on the server.
+- 2026-12-01 — One open request per pair per type. The session type is copied from its request, never sent by the client.
+- 2026-12-01 — `npm run seed` refuses databases not ending in _dev/_test; the server refuses unmigrated data.

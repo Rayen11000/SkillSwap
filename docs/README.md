@@ -23,6 +23,7 @@
 | ProfileEditForm | [ProfileEditForm.md](components/ProfileEditForm.md) | Draft-based form to edit profile details and skills |
 | PhotoField | [PhotoField.md](components/PhotoField.md) | Choose, preview, change or remove a profile photo (upload or link) |
 | SkillPicker | [SkillPicker.md](components/SkillPicker.md) | Toggle skills grouped by category, blocking ones in the other list |
+| SkillDetails | [SkillDetails.md](components/SkillDetails.md) | Language and level of each chosen skill |
 | SkillList | [SkillList.md](components/SkillList.md) | Read-only titled list of skill chips |
 | SkillChip | [SkillChip.md](components/SkillChip.md) | One skill tag (teach = solid, learn = dashed), optionally a toggle |
 | ReviewList | [ReviewList.md](components/ReviewList.md) | Reviews a user received, with links to reviewers' profiles |
@@ -30,6 +31,8 @@
 | Avatar | [Avatar.md](components/Avatar.md) | Round photo with initials fallback |
 | MatchesPage | [MatchesPage.md](components/MatchesPage.md) | Page (Feature 2): mutual matches ranked by score, with category filter |
 | MatchCard | [MatchCard.md](components/MatchCard.md) | One suggested partner: score, rating, skills both ways, request status, actions |
+| PracticeCard | [PracticeCard.md](components/PracticeCard.md) | One practice partner: shared skills, levels, request status, actions |
+| PracticeSkills | [PracticeSkills.md](components/PracticeSkills.md) | Skills two people are both learning |
 | SwapSkills | [SwapSkills.md](components/SwapSkills.md) | The two sides of a swap: they teach you / you teach them |
 | RequestPage | [RequestPage.md](components/RequestPage.md) | Page (Feature 3): compose a request — pick skills, write a message, confirm and send |
 | RequestsPage | [RequestsPage.md](components/RequestsPage.md) | Page (Feature 3): request dashboard with status counts and Received / Sent tabs |

@@ -1,6 +1,7 @@
 import { Clock, MapPin, Video, CheckCheck, Star } from "lucide-react";
 import Avatar from "./Avatar.jsx";
 import RatingStars from "./RatingStars.jsx";
+import StatusBadge from "./StatusBadge.jsx";
 import { splitDate } from "../utils/exchangeUtils.js";
 
 // One session in the list: date block, partner, skills, time, place or link, and its next action.
@@ -24,9 +25,18 @@ function SessionCard({ session, partner, iTeach, iLearn, canComplete, myReview, 
             <button type="button" className="link-button" onClick={() => onOpenProfile(partner.id)}>
               {partner.name}
             </button>
+            {session.type === "practice" && <StatusBadge status="practice" />}
           </div>
           <p className="session__swap">
-            You teach <strong>{iTeach.name}</strong>, you learn <strong>{iLearn.name}</strong>
+            {session.type === "practice" ? (
+              <>
+                Practise <strong>{iLearn.name}</strong> together
+              </>
+            ) : (
+              <>
+                You teach <strong>{iTeach.name}</strong>, you learn <strong>{iLearn.name}</strong>
+              </>
+            )}
           </p>
           <ul className="session__meta">
             <li>

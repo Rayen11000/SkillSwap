@@ -22,3 +22,4 @@ Parents: `MatchCard`, `RequestRow`, `ProfilePage`. Children: none.
 
 ## Notes / future backend changes
 - Status values match `data.js` so API values can pass straight through.
+- Also labels practices: `status="practice"`.

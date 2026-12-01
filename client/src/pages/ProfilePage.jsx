@@ -1,18 +1,19 @@
 import { useState, useEffect } from "react";
-import { ArrowLeft, Pencil, Send } from "lucide-react";
+import { ArrowLeft, Pencil, Send, Users } from "lucide-react";
 import ProfileHeader from "../components/ProfileHeader.jsx";
 import SkillList from "../components/SkillList.jsx";
 import ReviewList from "../components/ReviewList.jsx";
 import ProfileEditForm from "../components/ProfileEditForm.jsx";
 import SwapSkills from "../components/SwapSkills.jsx";
+import PracticeSkills from "../components/PracticeSkills.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
-import { getSkillsByIds, getReviewsForUser, getAverageRating } from "../utils/userUtils.js";
+import { getSkillsFromEntries, getReviewsForUser, getAverageRating } from "../utils/userUtils.js";
 import { calculateMatchScore } from "../utils/matchUtils.js";
-import { getLatestRequestBetween } from "../utils/exchangeUtils.js";
+import { getLatestRequestBetween, canRequestExchange } from "../utils/exchangeUtils.js";
 
 // Feature 1: shows any user's profile. On your own profile you can edit it; on someone else's you
-// see how your skills line up and can request a swap.
-function ProfilePage({ user, currentUser, users, skills, categories, reviews, requests, onSaveProfile, onOpenProfile, onRequest, onBack }) {
+// see how your skills line up and can request a swap or a practice.
+function ProfilePage({ user, currentUser, users, skills, categories, skillOptions, practicePartners, reviews, requests, onSaveProfile, onOpenProfile, onRequest, onBack }) {
   const isOwnProfile = user.id === currentUser.id;
   // A brand-new account has no skills yet, so its own profile opens straight in edit mode.
   const needsSkills = isOwnProfile && (user.skillsToTeach.length === 0 || user.skillsToLearn.length === 0);
@@ -23,13 +24,16 @@ function ProfilePage({ user, currentUser, users, skills, categories, reviews, re
     setIsEditing(needsSkills);
   }, [user.id]);
 
-  const teaches = getSkillsByIds(skills, user.skillsToTeach);
-  const learns = getSkillsByIds(skills, user.skillsToLearn);
+  const teaches = getSkillsFromEntries(skills, user.skillsToTeach);
+  const learns = getSkillsFromEntries(skills, user.skillsToLearn);
   const userReviews = getReviewsForUser(reviews, user.id);
   const rating = getAverageRating(reviews, user.id);
   const firstName = user.name.split(" ")[0];
   const match = isOwnProfile ? null : calculateMatchScore(currentUser, user);
   const latestRequest = isOwnProfile ? null : getLatestRequestBetween(requests, currentUser.id, user.id);
+  const practice = isOwnProfile ? null : practicePartners.find((p) => p.userId === user.id);
+  const latestPractice = isOwnProfile ? null : getLatestRequestBetween(requests, currentUser.id, user.id, "practice");
+  const canPractise = practice && canRequestExchange(requests, currentUser.id, user.id, "practice");
   const canRequest = match && match.isMutual && (!latestRequest || latestRequest.status === "rejected");
 
   async function handleSave(updatedUser, photoFile) {
@@ -45,12 +49,26 @@ function ProfilePage({ user, currentUser, users, skills, categories, reviews, re
         Edit profile
       </button>
     );
-  } else if (canRequest) {
+  } else if (canRequest || canPractise) {
     actions = (
-      <button type="button" className="btn btn--primary" onClick={() => onRequest(user.id)}>
-        <Send aria-hidden="true" />
-        Request swap
-      </button>
+      <>
+        {canRequest && (
+          <button type="button" className="btn btn--primary" onClick={() => onRequest(user.id)}>
+            <Send aria-hidden="true" />
+            Request swap
+          </button>
+        )}
+        {canPractise && (
+          <button
+            type="button"
+            className={`btn ${canRequest ? "btn--secondary" : "btn--primary"}`}
+            onClick={() => onRequest(user.id, "practice")}
+          >
+            <Users aria-hidden="true" />
+            Request practice
+          </button>
+        )}
+      </>
     );
   }
 
@@ -83,6 +101,7 @@ function ProfilePage({ user, currentUser, users, skills, categories, reviews, re
                 user={user}
                 skills={skills}
                 categories={categories}
+                skillOptions={skillOptions}
                 onSave={handleSave}
                 onCancel={() => setIsEditing(false)}
               />
@@ -100,8 +119,20 @@ function ProfilePage({ user, currentUser, users, skills, categories, reviews, re
                       theyTeachMe={match.theyTeachMe}
                       iTeachThem={match.iTeachThem}
                       skills={skills}
-                      partnerName={firstName}
+                      partner={user}
                     />
+                  </section>
+                )}
+
+                {practice && (
+                  <section className="card section-card" aria-labelledby="practice-title">
+                    <div className="section-card__head">
+                      <h2 id="practice-title">Practise with {firstName}</h2>
+                      {latestPractice && latestPractice.status !== "rejected" && (
+                        <StatusBadge status={latestPractice.status} />
+                      )}
+                    </div>
+                    <PracticeSkills shared={practice.skills} skills={skills} partnerName={firstName} />
                   </section>
                 )}
 

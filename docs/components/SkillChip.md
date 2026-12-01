@@ -26,3 +26,4 @@ Parents: `SkillList`, `SkillPicker`, `SwapSkills`. Children: none.
 
 ## Notes / future backend changes
 - Will be reused on match cards (Feature 2) to highlight overlapping skills.
+- Shows the skill's `language` and `level` when present (read-only chips).

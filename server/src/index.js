@@ -6,10 +6,12 @@ import catalogRoutes from "./routes/catalog.js";
 import userRoutes from "./routes/users.js";
 import requestRoutes from "./routes/requests.js";
 import sessionRoutes from "./routes/sessions.js";
+import practiceRoutes from "./routes/practice.js";
 import reviewRoutes from "./routes/reviews.js";
 import authRoutes from "./routes/auth.js";
 import { requireAuth } from "./auth.js";
 import { UPLOADS_DIR } from "./storage.js";
+import User from "./models/User.js";
 
 const app = express();
 app.set("trust proxy", "loopback");
@@ -39,6 +41,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api", requireAuth);
 app.use("/api", catalogRoutes);
 app.use("/api/users", userRoutes);
+app.use("/api/practice", practiceRoutes);
 app.use("/api/requests", requestRoutes);
 app.use("/api/sessions", sessionRoutes);
 app.use("/api/reviews", reviewRoutes);
@@ -70,5 +73,12 @@ app.use((error, req, res, next) => {
 });
 
 await connectDb();
+// Data from before structured skills can't be read (and could be overwritten) by this version.
+const hasOldSkills = { $or: [{ skillsToTeach: { $type: "string" } }, { skillsToLearn: { $type: "string" } }] };
+if (await User.collection.findOne(hasOldSkills)) {
+  console.error("\n✖ This database still has the old skill format. Set DB_NAME in server/.env to the development database,");
+  console.error("  or migrate this one with: npm run migrate:skills (see docs/backend.md).\n");
+  process.exit(1);
+}
 const port = Number(process.env.PORT) || 4000;
 app.listen(port, () => console.log(`✔ SkillSwap API running on http://localhost:${port}`));

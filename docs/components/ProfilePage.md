@@ -33,3 +33,4 @@ Parent: `App`. Children: `ProfileHeader`, `SwapSkills`, `StatusBadge`, `SkillLis
 ## Notes / future backend changes
 - The saved confirmation moved to App's `Toast`.
 - Later: GET /api/users/:id and /api/users/:id/reviews.
+- Props `skillOptions`, `practicePartners`: other users' profiles show "Practise with …" and Request practice when possible.

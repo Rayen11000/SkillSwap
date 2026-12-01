@@ -25,3 +25,4 @@ Parent: `ProfilePage`. Children: `SkillChip`.
 
 ## Notes / future backend changes
 - Likely reused on match cards.
+- Skills come from `getSkillsFromEntries`, so chips show language and level.

@@ -16,12 +16,21 @@ function RequestRow({ request, partner, iTeach, iLearn, direction, canSchedule, 
             <button type="button" className="link-button" onClick={() => onOpenProfile(partner.id)}>
               {partner.name}
             </button>
+            {request.type === "practice" && <StatusBadge status="practice" />}
             <StatusBadge status={request.status} />
           </div>
           <p className="request-row__swap">
-            You teach <strong>{iTeach.name}</strong>
-            <ArrowLeftRight aria-hidden="true" />
-            you learn <strong>{iLearn.name}</strong>
+            {request.type === "practice" ? (
+              <span>
+                Practise <strong>{iLearn.name}</strong> together
+              </span>
+            ) : (
+              <>
+                You teach <strong>{iTeach.name}</strong>
+                <ArrowLeftRight aria-hidden="true" />
+                you learn <strong>{iLearn.name}</strong>
+              </>
+            )}
           </p>
           <p className="request-row__message">“{request.message}”</p>
           <span className="label">

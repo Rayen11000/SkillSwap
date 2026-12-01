@@ -35,3 +35,4 @@ Parent: `App`. Children: `PageHeader`, `Avatar`, `SessionScheduler`, `SessionCar
 ## Notes / future backend changes
 - "Today" is the real current date (`getTodayISO`).
 - Later: GET /api/sessions?user=me.
+- Wording follows the request's `type` (swap or practice).

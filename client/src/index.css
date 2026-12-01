@@ -172,6 +172,7 @@ a { color: var(--accent); }
   background: var(--g-surface); color: var(--ink);
   font-size: var(--t-label); font-weight: 500; line-height: 1.2;
 }
+.chip__details { color: var(--ink-muted); font-weight: 400; }
 .chip--learn { border-style: dashed; background: var(--g-main); }
 button.chip { cursor: pointer; transition: border-color var(--m-out) var(--ease), background-color var(--m-out) var(--ease); }
 button.chip svg { width: 14px; height: 14px; }
@@ -260,6 +261,7 @@ button.chip svg { width: 14px; height: 14px; }
 }
 .input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
 .input[aria-invalid="true"] { border-color: var(--status-rejected); }
+select.input { font-family: inherit; color: var(--ink); }
 textarea.input { resize: vertical; min-height: 120px; }
 .photo-field { display: flex; gap: var(--s-4); align-items: flex-start; }
 .photo-field .field { flex: 1; min-width: 0; }
@@ -277,6 +279,16 @@ textarea.input { resize: vertical; min-height: 120px; }
 .picker__legend { padding: 0; margin-bottom: var(--s-4); display: grid; gap: var(--s-1); }
 .picker__groups { display: grid; gap: var(--s-4); }
 .picker__group { display: grid; gap: var(--s-2); }
+.skill-details { list-style: none; margin: 0; padding: 0; display: grid; }
+.skill-details__row {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-3); align-items: end;
+  padding: var(--s-3) 0; border-top: 1px solid var(--line);
+}
+.skill-details__name { font-weight: 600; align-self: center; }
+@media (max-width: 640px) {
+  .skill-details__row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .skill-details__name { grid-column: 1 / -1; }
+}
 
 
 /* ---------- Utilities ---------- */
@@ -334,6 +346,7 @@ textarea.input { resize: vertical; min-height: 120px; }
 .badge--pending { color: var(--status-pending); background: var(--status-pending-bg); }
 .badge--accepted, .badge--upcoming { color: var(--status-accepted); background: var(--status-accepted-bg); }
 .badge--rejected { color: var(--status-rejected); background: var(--status-rejected-bg); }
+.badge--practice { color: var(--ink); background: var(--g-alt); border: 1px solid var(--line-strong); }
 .badge--completed { color: var(--status-completed); background: var(--status-completed-bg); }
 
 /* ---------- Choice chips (radio) ---------- */
@@ -380,6 +393,8 @@ textarea.input { resize: vertical; min-height: 120px; }
 .swap { margin: 0; display: grid; gap: var(--s-4); }
 .swap__row { display: grid; gap: var(--s-2); }
 .swap dd { margin: 0; }
+.practice { display: grid; gap: var(--s-3); }
+.practice__item { display: grid; gap: var(--s-1); justify-items: start; }
 .section-card--accent { border-color: var(--accent); }
 
 /* ---------- Match card ---------- */

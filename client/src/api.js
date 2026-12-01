@@ -46,17 +46,20 @@ export const logOut = () => call("/auth/logout", "POST", {});
 // ---------- Data ----------
 // Everything the app needs once logged in, loaded in parallel.
 export async function loadAll() {
-  const [categories, skills, users, requests, sessions, reviews] = await Promise.all([
+  const [categories, skills, skillOptions, users, practicePartners, requests, sessions, reviews] = await Promise.all([
     call("/categories"),
     call("/skills"),
+    call("/skill-options"),
     call("/users"),
+    getPracticePartners(),
     call("/requests"),
     call("/sessions"),
     call("/reviews"),
   ]);
-  return { categories, skills, users, requests, sessions, reviews };
+  return { categories, skills, skillOptions, users, practicePartners, requests, sessions, reviews };
 }
 
+export const getPracticePartners = () => call("/practice");
 export const updateUser = (user) => call(`/users/${user.id}`, "PUT", user);
 export function uploadPhoto(userId, file) {
   const form = new FormData();
