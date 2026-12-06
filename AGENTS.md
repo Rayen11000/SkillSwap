@@ -46,7 +46,7 @@ SkillSwap is a web platform where people trade knowledge instead of paying for l
 ```
 skillswap/
 ├── AGENTS.md
-├── CLAUDE.md                 (@AGENTS.md)
+├── CLAUDE.md                 (handoff summary; imports @AGENTS.md)
 ├── docs/
 │   ├── README.md             (component index)
 │   ├── backend.md            (server setup + endpoints)
@@ -88,10 +88,10 @@ All ids are strings (stored as Mongo `_id`, returned as `id`); dates are ISO str
 - `currentUserId`: string — the demo account used by Quick access (`"u1"`). The real logged-in user comes from `GET /api/auth/me`.
 - `skillCategories`: string[] — Languages, Music, Tech, Creative, Cooking, Fitness, Business.
 - `skills`: `{ id, name, category }` — 20 skills. Later: `GET /api/skills`.
-- `users`: `{ id, name, email (private, demo login), bio, photo (link or `/uploads/avatars/<userId>-<timestamp>.webp`), skillsToTeach / skillsToLearn: `{ skillId, language, level }[]` (language = the session is held in; level beginner|intermediate|advanced), location, joinedAt }` — 11 users (u1 = Quick access account, 8 mutual matches for u1). In the DB users also have `passwordHash` (seed: `SEED_PASSWORD`); the API never returns `email` or `passwordHash` except your own email from `/api/auth/me`.
-- `exchangeRequests`: `{ id, fromUserId, toUserId, type: "swap"|"practice", skillOffered, skillWanted, message, status: "pending"|"accepted"|"rejected", createdAt }` — 10 requests. Practice: skillOffered === skillWanted. `skillOffered` is what the sender teaches; `skillWanted` is what the sender wants to learn. Later: `GET/POST/PATCH /api/requests`.
-- `sessions`: `{ id, requestId, type (copied from the request), participants: userId[], date "YYYY-MM-DD", time "HH:MM", format: "online"|"in-person", location (in-person) | null, link (online) | null, status: "upcoming"|"completed" }` — 9 sessions. Later: `/api/sessions`.
-- `reviews`: `{ id, sessionId, reviewerId, revieweeId, rating 1–5, comment, createdAt }` — 8 reviews. Later: `/api/reviews`.
+- `users`: `{ id, name, email (private, demo login), bio, photo (link or `/uploads/avatars/<userId>-<timestamp>.webp`), skillsToTeach / skillsToLearn: `{ skillId, language, level }[]` (language = the session is held in; level beginner|intermediate|advanced), location, joinedAt, plus optional role / banned / plan / premiumUntil / emailVerified }` — 19 users (u1 = Quick access account with 13 swap matches, a1 = admin, u12 banned, u18 unconfirmed email). In the DB users also have `passwordHash` (seed: `SEED_PASSWORD`); the API never returns `email` or `passwordHash` except your own email from `/api/auth/me`.
+- `exchangeRequests`: `{ id, fromUserId, toUserId, type: "swap"|"practice", skillOffered, skillWanted, message, status: "pending"|"accepted"|"rejected", createdAt }` — 10 requests (see CLAUDE.md and the seed for the rest: swipes, chats, notifications, reports). Practice: skillOffered === skillWanted. `skillOffered` is what the sender teaches; `skillWanted` is what the sender wants to learn. Later: `GET/POST/PATCH /api/requests`.
+- `sessions`: `{ id, requestId, type (copied from the request), participants: userId[], date "YYYY-MM-DD", time "HH:MM", format: "online"|"in-person", location (in-person) | null, link (online) | null, status: "upcoming"|"completed"|"cancelled", cancelledBy, cancelReason }` — 15 sessions. Later: `/api/sessions`.
+- `reviews`: `{ id, sessionId, reviewerId, revieweeId, rating 1–5, comment, createdAt }` — 12 reviews. Later: `/api/reviews`.
 
 Derived values (average rating, match score, user's requests) are **computed** in `utils/`, never stored in `data.js`.
 
