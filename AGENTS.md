@@ -26,7 +26,7 @@ SkillSwap is a web platform where people trade knowledge instead of paying for l
 1. **Hooks:** only `useState` and `useEffect`. No `useContext`, `useReducer`, `useMemo`, `useCallback`, `useRef`, custom hooks, Redux, Zustand or any state library. Share state by lifting it up and passing props.
 2. **Data:** live data lives in MongoDB and reaches the client only through `client/src/api.js`, called only from `App`. Never hardcode data in components. Starter/demo data goes in `client/src/data.js` (loaded by `npm run seed`).
 3. **Documentation:** every component gets `docs/components/<ComponentName>.md` covering: what it does and where it's used; props (name, type, description); state (`useState`) and effects (`useEffect`); data used from `data.js`; parent and child components; notes / future backend changes. Update the doc when the component changes. Keep `docs/README.md` listing every component with a one-line description.
-4. **Agent context:** this file. `CLAUDE.md` contains only `@AGENTS.md`.
+4. **Agent context:** this file. `CLAUDE.md` is the handoff summary (rules, phases, run/seed/test, logins, open items) and imports this file with `@AGENTS.md`; keep both up to date.
 5. **Backend:** every data change goes through an API endpoint that validates it server-side (`server/src/validation.js` mirrors the client validators — keep them in sync). Endpoints are documented in `docs/backend.md`; update it when routes change. Never commit `server/.env`.
 6. **Design consistency:** every component follows `docs/design-system.md`. No one-off colours or fonts — use the CSS tokens.
 7. **Design skill:** use the Taste Skill (`design-taste-frontend`, page kind `software`). The hard rules above override it whenever they conflict.
@@ -192,3 +192,4 @@ Derived values (average rating, match score, user's requests) are **computed** i
 - 2026-12-01 — Phone bar: Swipe, Matches, Chat, Requests, Sessions. Profile is the avatar, notifications the bell.
 - 2026-12-01 — Email link tokens come after `#` so they never reach servers or other sites; the client removes them from the address bar at once.
 - 2026-12-01 — Express 5 calls the listen callback on failure too: index.js exits when the port is taken.
+- 2026-12-06 — CLAUDE.md became the session handoff (it still imports AGENTS.md). Start new sessions in the `skillswap/` folder so it loads.
