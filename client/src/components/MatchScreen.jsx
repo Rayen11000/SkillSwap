@@ -4,7 +4,8 @@ import Avatar from "./Avatar.jsx";
 import SwapSkills from "./SwapSkills.jsx";
 
 // "It's a match!": shown when both people swiped right on each other.
-function MatchScreen({ card, currentUser, skills, onSendRequest, onMessage, onKeepSwiping }) {
+// keepLabel: text of the button that closes the screen (default "Keep swiping").
+function MatchScreen({ card, currentUser, skills, onSendRequest, onMessage, onKeepSwiping, keepLabel = "Keep swiping" }) {
   const { user, theyTeachMe, iTeachThem } = card;
   const firstName = user.name.split(" ")[0];
 
@@ -26,7 +27,7 @@ function MatchScreen({ card, currentUser, skills, onSendRequest, onMessage, onKe
       <SwapSkills theyTeachMe={theyTeachMe} iTeachThem={iTeachThem} skills={skills} partner={user} />
       <div className="btn-row match-screen__actions">
         <button type="button" className="btn btn--secondary" onClick={onKeepSwiping}>
-          Keep swiping
+          {keepLabel}
         </button>
         <button type="button" className="btn btn--secondary" onClick={() => onMessage(user.id)}>
           <MessageCircle aria-hidden="true" />

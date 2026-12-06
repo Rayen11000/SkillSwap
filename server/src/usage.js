@@ -18,6 +18,7 @@ export async function getUsed(userId, kind) {
 const MESSAGES = {
   swipes: `You've used your ${FREE_LIMITS.swipes} swipes for today. Premium has no limit.`,
   requests: `You've sent your ${FREE_LIMITS.requests} swap requests for today. Premium has no limit.`,
+  undos: "You've used your free undo for today. It comes back at midnight UTC, and Premium has no limit.",
 };
 
 // Counts one use and returns a function that takes it back (if the action then fails). Throws 429 at the limit.

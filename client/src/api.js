@@ -109,6 +109,9 @@ export const getMutualLikes = () => call("/swipes/matches");
 export const sendSwipe = (userId, liked) => call("/swipes", "POST", { userId, liked });
 export const undoSwipe = () => call("/swipes/undo", "POST", {});
 export const getLikes = () => call("/swipes/likes");
+export const getPassed = () => call("/swipes/passed");
+export const likePassed = (userId) => call(`/swipes/passed/${encodeURIComponent(userId)}/like`, "POST", {});
+export const returnPassed = (userId) => call(`/swipes/passed/${encodeURIComponent(userId)}/return`, "POST", {});
 
 // ---------- Chat ----------
 export const getChats = () => call("/chat");

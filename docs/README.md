@@ -1,5 +1,7 @@
 # SkillSwap docs
 
+Technical details for developers. For an overview of the project, how to install it and the demo logins, see the [main README](../README.md).
+
 - [design-system.md](design-system.md) — colours, fonts, spacing, components, motion. Every component follows it.
 - [backend.md](backend.md) — Express + MongoDB server: setup, settings, endpoints and rules.
 - `client/src/api.js` — every call to the API (plain async functions, used only by App).
@@ -28,17 +30,62 @@ npm run make-admin -- someone@email.com
 
 ## Email
 
-Used for email confirmation and password reset. Fill in `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM` in `server/.env` (see `.env.example`), restart the server, and check with:
+Used for email confirmation and password reset. The server picks one way to send, at startup, and prints which one:
+
+1. **Resend** when `RESEND_API_KEY` is set (even if the SMTP settings are filled in too).
+2. **SMTP** (Gmail) when `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` and `SMTP_PASS` are set.
+3. **Neither:** the links are printed in the server terminal (development only). In production, confirmation is then off and password reset isn't available.
+
+`MAIL_FROM` is the sender for both. Restart the server after changing `server/.env`, then check with:
 
 ```bash
 cd server
 npm run test-email -- me@email.com
 ```
 
-- Gmail needs an app password (2-step verification on, then https://myaccount.google.com/apppasswords). Never commit or share it.
-- Without these settings the links are printed in the server terminal (development only). In production without them, confirmation is off and password reset isn't available.
+It says which provider it used and, if sending fails, why (for example a wrong key or an unverified domain). It never prints keys or passwords.
+
+- **Gmail:** needs an app password (2-step verification on, then https://myaccount.google.com/apppasswords). `MAIL_FROM` must be your Gmail address.
+- **Resend:** `MAIL_FROM` must be an address on a domain you verified (steps below). For a first test before that, `SkillSwap <onboarding@resend.dev>` works, but only to the email address of your own Resend account.
 - Addresses ending in `.test` (demo users) are never mailed.
-- Links go to `CLIENT_URL` (default `http://localhost:5173`). Set it on a public site.
+- Links are built from `CLIENT_URL` (default `http://localhost:5173`), and the server refuses to send any other link. Set `CLIENT_URL` to the address people really open (the LAN address when testing on a phone, the public `https://` address when deployed).
+
+### What the emails do for deliverability
+
+- Every email has a plain-text part as well as HTML, with the full link written out (not only behind a button).
+- Clear subjects that say what the email is: "Confirm your email for SkillSwap", "Reset your SkillSwap password".
+- Links only to our own site (`CLIENT_URL`): no URL shorteners or other domains.
+- A short preview line, a footer saying why the person got the email, no images or attachments.
+- Never sent to demo addresses, which would only bounce.
+
+### Using Resend with your own domain
+
+You need a domain you own (for example `skillswap-yourname.com`, around €10 a year). Resend recommends sending from a subdomain such as `mail.yourdomain.com`, so your main domain's reputation stays separate.
+
+1. **Create an account** at https://resend.com and confirm your email.
+2. **Add the domain:** Resend → **Domains** → **Add Domain**. Type the domain or subdomain (e.g. `mail.yourdomain.com`) and pick a region (EU is fine for Europe). Resend now shows 3–4 DNS records. Leave that page open.
+3. **Open your domain's DNS settings** at the company where you bought it (OVH, Gandi, Namecheap, Cloudflare, …): "DNS zone" or "DNS records".
+4. **Add each record exactly as Resend shows it** (copy and paste; don't type them out):
+   - **DKIM** (proves the email really comes from you): a **TXT** record named `resend._domainkey` (for a subdomain, `resend._domainkey.mail`), with a long value starting `p=`.
+   - **SPF** (says Resend may send for you): on the `send` subdomain, a **TXT** record with `v=spf1 include:amazonses.com ~all` and an **MX** record pointing at `feedback-smtp.<region>.amazonses.com` with priority 10. The MX record also brings back bounces and spam complaints. Domains added recently may show **CNAME** records here instead: add whatever Resend lists.
+   - These go on `send` and `resend._domainkey`, **not** on the root domain, so they don't clash with an SPF record you may already have.
+   - Many DNS panels add the domain to the name for you: type `resend._domainkey`, not `resend._domainkey.yourdomain.com`. If an MX value gets your domain added to the end, add a trailing dot (`feedback-smtp….amazonses.com.`).
+   - On Cloudflare, set any CNAME record to **DNS only** (grey cloud), not proxied.
+5. **Verify:** back in Resend, click **Verify DNS Records**. It usually turns green within 15 minutes; DNS can take up to 72 hours. If it's still pending after that, use **Restart verification**. To check a record yourself: `nslookup -type=TXT resend._domainkey.yourdomain.com`.
+6. **Add DMARC** (once verified; it tells inboxes what to do with fakes and builds trust): a **TXT** record named `_dmarc` (on the root domain) with
+   `v=DMARC1; p=none; rua=mailto:you@yourdomain.com`
+   `p=none` only monitors and sends you reports. After a few weeks of clean reports you can switch to `p=quarantine`. Only one `_dmarc` record per domain: if one exists, edit it instead.
+7. **Turn off click and open tracking** for the domain (Resend → Domains → your domain → Configuration). Click tracking rewrites every link through a tracking address, which looks like a URL shortener to spam filters and changes the links our server checks.
+8. **Create an API key:** Resend → **API Keys** → **Create API Key**, permission **Sending access**, limited to your domain. Copy it once (it's shown only once).
+9. **Fill in `server/.env` yourself** (never paste the key in a chat, an issue or a commit):
+   ```
+   RESEND_API_KEY=<the key>
+   MAIL_FROM=SkillSwap <hello@mail.yourdomain.com>
+   CLIENT_URL=<the address people open>
+   ```
+   Restart the server: it prints `Email: Resend, from hello@mail.yourdomain.com`. Then run `npm run test-email -- your@address.com` and check the inbox (and spam folder). In Gmail, "Show original" should say **PASS** for SPF, DKIM and DMARC.
+
+To go back to Gmail, empty `RESEND_API_KEY` and set `MAIL_FROM` to your Gmail address again.
 
 ## Turning on Stripe (test mode)
 
@@ -96,7 +143,8 @@ Both values are needed. Live keys are refused.
 | ConfirmButton | [ConfirmButton.md](components/ConfirmButton.md) | Button that asks first |
 | ReportPage | [ReportPage.md](components/ReportPage.md) | Page: report a user |
 | SettingsPage | [SettingsPage.md](components/SettingsPage.md) | Page: settings, block list |
-| SwipePage | [SwipePage.md](components/SwipePage.md) | Page: swipe deck and mutual likes |
+| SwipePage | [SwipePage.md](components/SwipePage.md) | Page: swipe deck (1 free undo a day), mutual likes, likes |
+| PassedPage | [PassedPage.md](components/PassedPage.md) | Page (Premium): people you passed on, with Like and Return to deck |
 | SwipeCard | [SwipeCard.md](components/SwipeCard.md) | One draggable card |
 | MatchScreen | [MatchScreen.md](components/MatchScreen.md) | It's a match! screen |
 | PricingPage | [PricingPage.md](components/PricingPage.md) | Page: Free or Premium |

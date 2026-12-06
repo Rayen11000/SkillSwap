@@ -28,9 +28,11 @@ Production-style: `cd client && npm run build`, then `cd server && npm start` se
 | `QUICK_LOGIN_USER_ID` | Account the "Quick access" button logs into (`u1`). Remove it to hide the button; it's always off when `NODE_ENV=production` |
 | `QUICK_LOGIN_ADMIN_ID` | Admin for the second Quick access button (`a1`). Only from this computer, never in production |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Optional, test mode only |
-| `CLIENT_URL` | Where Stripe returns to (default `http://localhost:5173`) |
+| `CLIENT_URL` | The site's address: Stripe returns there and every email link is built from it (default `http://localhost:5173`) |
 | `ALLOW_DEMO_UPGRADE` | `true` to allow the demo upgrade in production |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Email, see docs/README.md |
+| `MAIL_FROM` | Email sender for both providers, e.g. `SkillSwap <hello@yourdomain.com>` |
+| `RESEND_API_KEY` | Email through Resend. When set, Resend is used (even if SMTP is filled in). See docs/README.md |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` | Email through SMTP (Gmail), used when `RESEND_API_KEY` is empty. See docs/README.md |
 | `SEED_PASSWORD` | Password `npm run seed` gives every demo user (default `skillswap123`) |
 | `NODE_ENV` | Set to `production` when deployed: adds `Secure` to the login cookie and disables Quick access |
 
@@ -102,17 +104,20 @@ All errors are `{ "error": "message" }` with a 400 / 401 / 403 / 404 / 409 / 415
 | POST | `/api/chat/:userId/read` | seq | read up to this message |
 | GET | `/api/notifications` | | `{ items, unread }`, latest 30 |
 | POST | `/api/notifications/:id/read`, `/read-all` | `{}` | your own only |
-| GET | `/api/plan` | | plan, what's left today, boost, billing mode (`stripe`, `demo`, `none`) |
+| GET | `/api/plan` | | plan, what's left today (`swipesLeft`, `requestsLeft`, `undosLeft`; null = no limit), `limits`, boost, billing mode (`stripe`, `demo`, `none`) |
 | POST | `/api/plan/checkout` | `{}` | Stripe mode only. `{ url }` |
 | POST | `/api/plan/demo-upgrade` | `{}` | demo mode only: 30 days, nothing charged |
 | POST | `/api/plan/cancel`, `/resume` | `{}` | Premium stays until `premiumUntil` |
 | POST | `/api/plan/boost` | `{}` | **Premium.** First in decks for 24 h, once a week |
 | GET | `/api/matches?language=&level=&location=` | | swap match cards, best first. The filters are **Premium** |
 | GET | `/api/swipes/likes` | | **Premium.** People who liked you |
-| GET | `/api/swipes/deck` | | `{ cards, hasMore, canUndo }`: two-way matches, best first, without people swiped, hidden, or with a pending/accepted swap. Never says who liked you |
+| GET | `/api/swipes/deck` | | `{ cards, hasMore, canUndo, undosLeft }`: two-way matches, best first, without people swiped, hidden, or with a pending/accepted swap. Never says who liked you |
 | GET | `/api/swipes/matches` | | mutual likes, newest first |
 | POST | `/api/swipes` | userId, liked | must be in your deck; once per person; 20 a day on the free plan (429). `{ matched, canUndo, swipesLeft }` |
-| POST | `/api/swipes/undo` | `{}` | **Premium.** Takes back only the most recent swipe, unless it became a match. `{ card }` |
+| POST | `/api/swipes/undo` | `{}` | Takes back only the most recent swipe, unless it became a match. Free plan: 1 a day (429 `limit_reached`; counted only when the undo succeeds); Premium: no limit. `{ card, undosLeft }` |
+| GET | `/api/swipes/passed` | | **Premium.** Your passes, newest first: `[{ user, theyTeachMe, iTeachThem, score, fit, rating, passedAt }]`. Only people you could swipe on now (not hidden, no open swap, skills line up) |
+| POST | `/api/swipes/passed/:userId/like` | `{}` | **Premium**, confirmed email. Turns the pass into a like (one conditional update). `{ matched, card }`; on a match the other person gets a notification. 404 if not in your list, 409 if already liked. Not undoable from the deck |
+| POST | `/api/swipes/passed/:userId/return` | `{}` | **Premium.** Deletes the pass: they're back in your deck. `{ returned: true }` |
 | GET | `/api/report-reasons` | | `[{ value, label }]` |
 | POST | `/api/reports` | userId, reason, description | description 10–1000; not yourself or an admin; one open report per pair |
 | GET | `/api/blocks` | | people you blocked |
@@ -136,7 +141,7 @@ All errors are `{ "error": "message" }` with a 400 / 401 / 403 / 404 / 409 / 415
 
 ## Email, badges and sessions
 
-- `src/mail.js`: SMTP (Nodemailer), or links in the terminal in development. `src/emailTokens.js`: single-use links, stored as SHA-256 hashes. `src/rateLimit.js`: in-memory limits.
+- `src/mail.js`: chooses the provider once at startup: Resend (`RESEND_API_KEY`, HTTPS API through Node's `fetch`, no package), else SMTP (Nodemailer), else links in the terminal (development only). The server prints which one at startup, with warnings (missing settings, a gmail.com sender with Resend, a localhost or http `CLIENT_URL` in production). Every email has a plain-text and an HTML part, and `sendMail` refuses any link that doesn't start with `CLIENT_URL`. Errors carry the status and message, never the key. `src/emailTokens.js`: single-use links, stored as SHA-256 hashes. `src/rateLimit.js`: in-memory limits.
 - `requireVerified`: swiping, sending requests and messaging need a confirmed email (403, `email_unverified`). Accounts without the `emailVerified` field count as confirmed.
 - `src/badges.js`: computed, never stored. First Swap (a finished swap), 5 / 10 Sessions, Top Rated (4.5 or more from 5 reviews), Polyglot (3 languages: session languages plus language skills taught).
 - Online sessions without a link get `https://meet.jit.si/SkillSwap-<random>`.

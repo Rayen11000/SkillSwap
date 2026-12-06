@@ -24,6 +24,7 @@ import adminRoutes from "./routes/admin.js";
 import { requireAuth, requireAdmin } from "./auth.js";
 import { UPLOADS_DIR } from "./storage.js";
 import User from "./models/User.js";
+import { describeMail, getMailWarnings } from "./mail.js";
 
 const app = express();
 app.set("trust proxy", "loopback");
@@ -111,6 +112,8 @@ const server = app.listen(port, (error) => {
     process.exit(1);
   }
   console.log(`✔ SkillSwap API running on http://localhost:${port}`);
+  console.log(`  ${describeMail()}`);
+  for (const warning of getMailWarnings()) console.warn(`  ⚠ ${warning}`);
 });
 startRealtime(server);
 startReminders();

@@ -10,7 +10,9 @@
 | `currentUser` | user |  |
 | `skills` | skill[] |  |
 | `onSendRequest` | `(userId) => void` |  |
-| `onKeepSwiping` | `() => void` |  |
+| `onKeepSwiping` | `() => void` | Closes the screen |
+| `onMessage` | `(userId) => void` | Opens the chat |
+| `keepLabel` | string | Text of the close button (default "Keep swiping"; PassedPage uses "Back to Passed") |
 
 ## State (`useState`)
 None.
@@ -22,7 +24,7 @@ None.
 None.
 
 ## Parent and children
-Parents: `SwipePage`. Children: `Avatar`, `SwapSkills`.
+Parents: `SwipePage`, `PassedPage`. Children: `Avatar`, `SwapSkills`.
 
 ## Notes / future backend changes
 None.

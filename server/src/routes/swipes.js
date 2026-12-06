@@ -50,7 +50,11 @@ async function canUndo(me) {
   return Boolean(swipe) && !(swipe.liked && (await isMutualLike(swipe.from, swipe.to)));
 }
 
-// GET /api/swipes/deck -> { cards: [{ user, theyTeachMe, iTeachThem, score, fit, rating }], hasMore, canUndo }
+// Undos left today for free users; null for Premium (no limit).
+const getUndosLeft = async (req) =>
+  req.isPremium ? null : Math.max(0, FREE_LIMITS.undos - (await getUsed(req.userId, "undos")));
+
+// GET /api/swipes/deck -> { cards: [{ user, theyTeachMe, iTeachThem, score, fit, rating }], hasMore, canUndo, undosLeft }
 router.get("/deck", async (req, res) => {
   const me = await getMe(req);
   const { swiped, others } = await getExcludedIds(me);
@@ -59,7 +63,12 @@ router.get("/deck", async (req, res) => {
     ...mayMatch(me),
   });
   const cards = await buildCards(me, users, { boostFirst: true });
-  res.json({ cards: cards.slice(0, DECK_SIZE), hasMore: cards.length > DECK_SIZE, canUndo: await canUndo(me) });
+  res.json({
+    cards: cards.slice(0, DECK_SIZE),
+    hasMore: cards.length > DECK_SIZE,
+    canUndo: await canUndo(me),
+    undosLeft: await getUndosLeft(req),
+  });
 });
 
 // Premium. GET /api/swipes/likes -> cards of people who liked you and you haven't swiped yet
@@ -121,29 +130,97 @@ router.post("/", requireVerified, async (req, res) => {
   res.status(201).json({ matched, canUndo: !matched, swipesLeft });
 });
 
-// Premium. POST /api/swipes/undo -> { card } takes back the most recent swipe (one step only), unless it became a match.
+// POST /api/swipes/undo -> { card, undosLeft } takes back the most recent swipe (one step only), unless it became a match.
+// Free users get FREE_LIMITS.undos a day (429 limit_reached after that); Premium has no limit.
 // card is the person's card, or null when they can't be in the deck any more.
-router.post("/undo", requirePremium, async (req, res) => {
+router.post("/undo", async (req, res) => {
   const me = await getMe(req);
   const swipe = me.undoableSwipeId ? await Swipe.findById(me.undoableSwipeId) : null;
   if (!swipe || swipe.from !== me._id) throw new HttpError(409, "There's no swipe to undo.");
   const matchedMessage = "It's already a match, so this swipe can't be undone.";
   if (swipe.liked && (await isMutualLike(swipe.from, swipe.to))) throw new HttpError(409, matchedMessage);
 
-  // Only one of two simultaneous undo requests gets past this.
-  const deleted = await Swipe.deleteOne({ _id: swipe._id });
-  if (deleted.deletedCount === 0) throw new HttpError(409, "There's no swipe to undo.");
-  // If they liked me back in that instant, they may have been shown the match: keep it.
-  if (swipe.liked && (await Swipe.exists({ from: swipe.to, to: swipe.from, liked: true }))) {
-    await Swipe.create(swipe.toObject());
-    throw new HttpError(409, matchedMessage);
+  // Counted only once the undo is possible, and given back if it fails below.
+  const giveBack = req.isPremium ? null : await consume(me._id, "undos");
+  try {
+    // Only one of two simultaneous undo requests gets past this. `liked` must be unchanged:
+    // a pass turned into a like from the Passed list in the meantime isn't undone.
+    const deleted = await Swipe.deleteOne({ _id: swipe._id, liked: swipe.liked });
+    if (deleted.deletedCount === 0) throw new HttpError(409, "There's no swipe to undo.");
+    // If they liked me back in that instant, they may have been shown the match: keep it.
+    if (swipe.liked && (await Swipe.exists({ from: swipe.to, to: swipe.from, liked: true }))) {
+      await Swipe.create(swipe.toObject());
+      throw new HttpError(409, matchedMessage);
+    }
+  } catch (error) {
+    if (giveBack) await giveBack();
+    throw error;
   }
   await User.updateOne({ _id: me._id, undoableSwipeId: swipe._id }, { undoableSwipeId: null });
 
   const { others } = await getExcludedIds(me);
   const other = others.includes(swipe.to) ? null : await User.findById(swipe.to);
   const [card = null] = other ? await buildCards(me, [other]) : [];
-  res.json({ card });
+  res.json({ card, undosLeft: await getUndosLeft(req) });
+});
+
+// ---------- Passed list (Premium) ----------
+// Only passes on people you could swipe on right now: not hidden (blocked, banned, admin),
+// no open swap request, and skills that still line up. Other passes stay saved but aren't shown.
+
+// The person behind one of your passes, or 404 (the same for unknown, hidden and no longer matching).
+async function getPassedPerson(me, userId) {
+  const notFound = new HttpError(404, "This person isn't in your passed list.");
+  const { others } = await getExcludedIds(me);
+  if (others.includes(userId)) throw notFound;
+  const other = await User.findById(userId);
+  if (!other || !getSwapMatch(me, other)) throw notFound;
+  return other;
+}
+
+// Acting on a pass from this list takes it out of reach of the deck's undo.
+const clearUndo = (me, swipeId) => User.updateOne({ _id: me._id, undoableSwipeId: swipeId }, { undoableSwipeId: null });
+
+// Premium. GET /api/swipes/passed -> [{ user, theyTeachMe, iTeachThem, score, fit, rating, passedAt }], newest first
+router.get("/passed", requirePremium, async (req, res) => {
+  const me = await getMe(req);
+  const { others } = await getExcludedIds(me);
+  const passes = await Swipe.find({ from: me._id, liked: false, to: { $nin: others } }).sort({ createdAt: -1 });
+  const users = await User.find({ _id: { $in: passes.map((pass) => pass.to) } });
+  const cardOf = new Map((await buildCards(me, users)).map((card) => [card.user._id, card]));
+  res.json(passes.flatMap((pass) => (cardOf.has(pass.to) ? [{ ...cardOf.get(pass.to), passedAt: pass.createdAt }] : [])));
+});
+
+// Premium. POST /api/swipes/passed/:userId/like -> { matched, card }
+// Turns the pass into a like (a right swipe). If they already liked you, it's a match.
+router.post("/passed/:userId/like", requirePremium, requireVerified, async (req, res) => {
+  const me = await getMe(req);
+  const other = await getPassedPerson(me, req.params.userId);
+  // Conditional: two clicks at once count once.
+  const swipe = await Swipe.findOneAndUpdate(
+    { from: me._id, to: other._id, liked: false },
+    { liked: true, createdAt: new Date().toISOString() },
+    { new: true }
+  );
+  if (!swipe) throw new HttpError(409, "You haven't passed on this person, or you already liked them.");
+  await clearUndo(me, swipe._id);
+  const matched = await isMutualLike(me._id, other._id);
+  if (matched) {
+    await notify(other._id, "match", { actorId: me._id, key: `match:${conversationIdOf(me._id, other._id)}` });
+    dataChanged(other._id);
+  }
+  const [card] = await buildCards(me, [other]);
+  res.json({ matched, card });
+});
+
+// Premium. POST /api/swipes/passed/:userId/return -> { returned: true } deletes the pass, so they're back in your deck.
+router.post("/passed/:userId/return", requirePremium, async (req, res) => {
+  const me = await getMe(req);
+  const other = await getPassedPerson(me, req.params.userId);
+  const swipe = await Swipe.findOneAndDelete({ from: me._id, to: other._id, liked: false });
+  if (!swipe) throw new HttpError(409, "You haven't passed on this person.");
+  await clearUndo(me, swipe._id);
+  res.json({ returned: true });
 });
 
 export default router;

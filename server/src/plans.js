@@ -1,5 +1,5 @@
 // What the plans are. No database access, so models can use it too.
-export const FREE_LIMITS = { swipes: 20, requests: 3 }; // per day (UTC)
+export const FREE_LIMITS = { swipes: 20, requests: 3, undos: 1 }; // per day (UTC)
 export const PREMIUM_PRICE = { cents: 499, currency: "eur", label: "€4.99" };
 export const PREMIUM_DAYS = 30; // demo upgrade and admin grants
 

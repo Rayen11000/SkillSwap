@@ -853,6 +853,14 @@ export const swipes = [
   { id: "sw4", from: "u9", to: "u1", liked: true, createdAt: "2026-11-28T09:00:00Z" },
   { id: "sw5", from: "u15", to: "u1", liked: false, createdAt: "2026-11-28T10:00:00Z" },
   { id: "sw6", from: "u2", to: "u3", liked: false, createdAt: "2026-11-20T10:00:00Z" },
+  // Nour's passes, for the Passed list (Premium: locked for her until a demo upgrade).
+  // Lena already likes Nour, so "Like" on her there makes a match.
+  { id: "sw7", from: "u1", to: "u13", liked: false, createdAt: "2026-12-02T19:15:00Z" },
+  { id: "sw8", from: "u1", to: "u14", liked: false, createdAt: "2026-12-03T08:40:00Z" },
+  { id: "sw9", from: "u1", to: "u16", liked: false, createdAt: "2026-12-04T17:05:00Z" },
+  { id: "sw10", from: "u1", to: "u17", liked: false, createdAt: "2026-12-05T12:30:00Z" },
+  // Tomás (Premium) passed on Nour: his Passed list shows her.
+  { id: "sw11", from: "u10", to: "u1", liked: false, createdAt: "2026-12-01T21:00:00Z" },
 ];
 
 // ---------------------------------------------------------------------------

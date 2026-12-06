@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { AnimatePresence, MotionConfig } from "framer-motion";
-import { Check, Lock, MessageCircle, Send, Undo2, X } from "lucide-react";
+import { Check, History, Lock, MessageCircle, Send, Undo2, X } from "lucide-react";
 import PageHeader from "../components/PageHeader.jsx";
 import Tabs from "../components/Tabs.jsx";
 import Avatar from "../components/Avatar.jsx";
@@ -14,15 +14,23 @@ import { formatDate } from "../utils/userUtils.js";
 
 // Swipe deck: right (like) or left (pass) on people whose swap works both ways, and the list of mutual likes.
 // swipeState: { status: "loading" | "ready" | "error", error, cards, hasMore, canUndo, mutualLikes, likes }
-// matchedCard: the person just matched with, or null. plan: free users have a daily limit, and undo and likes are locked.
-function SwipePage({ swipeState, matchedCard, plan, currentUser, skills, badges, requests, onLoad, onSwipe, onUndo, onCloseMatch, onRequest, onOpenChat, onUpgrade, onOpenProfile, onReport }) {
+// matchedCard: the person just matched with, or null.
+// plan: free users have daily limits on swipes and undos (plan.undosLeft), and likes and the Passed list are locked.
+function SwipePage({ swipeState, matchedCard, plan, currentUser, skills, badges, requests, onLoad, onSwipe, onUndo, onCloseMatch, onRequest, onOpenChat, onUpgrade, onOpenPassed, onOpenProfile, onReport }) {
   const [tab, setTab] = useState("deck");
   const [direction, setDirection] = useState("right");
   const [busy, setBusy] = useState(false);
+  const [showUndoPrompt, setShowUndoPrompt] = useState(false); // after clicking the locked undo button
 
   const { status, error, cards, hasMore, canUndo, mutualLikes, likes } = swipeState;
-  const { premium, swipesLeft } = plan;
+  const { premium, swipesLeft, undosLeft } = plan;
   const limitReached = !premium && swipesLeft === 0;
+  const undoLocked = !premium && undosLeft === 0;
+  const undoLabel = premium
+    ? "Undo last swipe"
+    : undoLocked
+      ? "Undo last swipe (used today: Premium has no limit)"
+      : `Undo last swipe (${undosLeft} free today)`;
   const top = status === "ready" ? cards[0] : null;
   const deckActive = tab === "deck" && !matchedCard && Boolean(top) && !busy && !limitReached;
 
@@ -107,7 +115,7 @@ function SwipePage({ swipeState, matchedCard, plan, currentUser, skills, badges,
               <h2>You've seen everyone</h2>
               <p className="muted">
                 Add more skills to your profile to meet more people, or come back later. People you passed are still on the
-                Matches page.
+                Matches page and in your Passed list.
               </p>
               <button type="button" className="btn btn--secondary" onClick={onLoad}>
                 Check again
@@ -123,17 +131,24 @@ function SwipePage({ swipeState, matchedCard, plan, currentUser, skills, badges,
             onUpgrade={onUpgrade}
           />
         )}
+        {undoLocked && showUndoPrompt && (
+          <UpgradePrompt
+            title="You've used today's free undo"
+            text={`Free members get ${plan.limits.undos} undo a day, back at midnight UTC. Premium can undo as often as it likes.`}
+            onUpgrade={onUpgrade}
+          />
+        )}
 
         <div className="deck__controls">
           <button
             type="button"
             className="deck__button deck__button--small"
-            onClick={premium ? undo : onUpgrade}
-            disabled={premium && (!canUndo || busy)}
-            aria-label={premium ? "Undo last swipe" : "Undo last swipe (Premium)"}
-            title={premium ? "Undo last swipe" : "Undo last swipe (Premium)"}
+            onClick={undoLocked ? () => setShowUndoPrompt(true) : undo}
+            disabled={!undoLocked && (!canUndo || busy)}
+            aria-label={undoLabel}
+            title={undoLabel}
           >
-            {!premium ? <Lock aria-hidden="true" /> : <Undo2 aria-hidden="true" />}
+            {undoLocked ? <Lock aria-hidden="true" /> : <Undo2 aria-hidden="true" />}
           </button>
           <button
             type="button"
@@ -155,6 +170,12 @@ function SwipePage({ swipeState, matchedCard, plan, currentUser, skills, badges,
           </button>
         </div>
         <p className="deck__hint field__hint">Swipe right to like, left to pass. Arrow keys work too.{!premium && ` ${swipesLeft} of ${plan.limits.swipes} swipes left today.`}</p>
+        <div className="deck__more">
+          <button type="button" className="btn btn--text" onClick={onOpenPassed}>
+            {premium ? <History aria-hidden="true" /> : <Lock aria-hidden="true" />}
+            People you passed{!premium && " (Premium)"}
+          </button>
+        </div>
       </>
     );
   }

@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
-import { ArrowLeftRight, CalendarDays, Layers, MessageCircle, Shield, UserRound, Users } from "lucide-react";
+import { ArrowLeftRight, CalendarDays, History, Layers, MessageCircle, Shield, UserRound, Users } from "lucide-react";
 import NavBar from "./components/NavBar.jsx";
 import VerifyBanner from "./components/VerifyBanner.jsx";
 import Toast from "./components/Toast.jsx";
 import HomePage from "./pages/HomePage.jsx";
 import ProfilePage from "./pages/ProfilePage.jsx";
 import SwipePage from "./pages/SwipePage.jsx";
+import PassedPage from "./pages/PassedPage.jsx";
 import MatchesPage from "./pages/MatchesPage.jsx";
 import RequestPage from "./pages/RequestPage.jsx";
 import RequestsPage from "./pages/RequestsPage.jsx";
@@ -26,6 +27,7 @@ import { getRequestsForUser, getSessionsForUser, getReviewBy } from "./utils/exc
 const PAGE_TITLES = {
   home: "Trade skills, not money",
   swipe: "Swipe",
+  passed: "Passed",
   matches: "Matches",
   requests: "Requests",
   sessions: "Sessions",
@@ -39,6 +41,7 @@ const PAGE_TITLES = {
 };
 
 const EMPTY_SWIPES = { status: "loading", error: "", cards: [], hasMore: false, canUndo: false, mutualLikes: [], likes: [] };
+const EMPTY_PASSED = { status: "idle", error: "", items: [] };
 
 // Root component: checks who is logged in (or shows AuthPage), loads all data from the API into state,
 // decides which page to show, and holds every action that changes data.
@@ -75,6 +78,7 @@ function App() {
   const [requestSource, setRequestSource] = useState(undefined); // "swipe" when opened from the swipe page
   const [swipeState, setSwipeState] = useState(EMPTY_SWIPES);
   const [matchedCard, setMatchedCard] = useState(null); // the "It's a match!" screen
+  const [passedState, setPassedState] = useState(EMPTY_PASSED); // Premium: people you swiped left on
   const [matchesTab, setMatchesTab] = useState("swap"); // "swap" | "practice"
   const [reportTarget, setReportTarget] = useState(null); // { id, name, photo }
   const [requestsTab, setRequestsTab] = useState("received");
@@ -288,6 +292,7 @@ function App() {
     setBadges({});
     setBlocks([]);
     setSwipeState(EMPTY_SWIPES);
+    setPassedState(EMPTY_PASSED);
     setMatchedCard(null);
     setReportTarget(null);
     setUsers([]);
@@ -373,6 +378,8 @@ function App() {
     if (pageId === "profile") setViewedUserId(currentUserId);
     if (pageId !== "sessions") setSchedulingRequestId(null);
     if (pageId === "chat") setThread(null);
+    // The match screen belongs to the page it opened on (Swipe or Passed).
+    if (pageId !== activePage) setMatchedCard(null);
   }
 
   function openProfile(userId) {
@@ -706,10 +713,11 @@ function App() {
     }
   }
 
-  // POST /api/swipes/undo
+  // POST /api/swipes/undo (free users: plan.undosLeft a day)
   async function handleUndoSwipe() {
     try {
-      const { card } = await api.undoSwipe();
+      const { card, undosLeft } = await api.undoSwipe();
+      setPlan((current) => ({ ...current, undosLeft }));
       if (card && plan.premium) {
         // They may be someone who likes you.
         api.getLikes().then((likes) => setSwipeState((state) => ({ ...state, likes }))).catch(() => {});
@@ -723,6 +731,54 @@ function App() {
     } catch (error) {
       setSwipeState((state) => ({ ...state, canUndo: false }));
       showError(error);
+    }
+  }
+
+  // ---------- Passed list (Premium) ----------
+  // GET /api/swipes/passed
+  async function handleLoadPassed() {
+    setPassedState((state) => ({ ...state, status: "loading" }));
+    try {
+      const items = await api.getPassed();
+      rememberUsers(items.map((item) => item.user));
+      setPassedState({ status: "ready", error: "", items });
+    } catch (error) {
+      if (error.status === 401) return showError(error);
+      if (error.code === "premium_required") refreshPlan();
+      setPassedState((state) => ({ ...state, status: "error", error: error.message }));
+    }
+  }
+
+  const withoutPassed = (userId) =>
+    setPassedState((state) => ({ ...state, items: state.items.filter((item) => item.user.id !== userId) }));
+
+  // POST /api/swipes/passed/:userId/like: a right swipe after all. If they liked you too, the match screen opens.
+  async function handleLikePassed(userId) {
+    try {
+      const { matched, card } = await api.likePassed(userId);
+      withoutPassed(userId);
+      if (matched) {
+        setMatchedCard(card);
+        refreshChats(); // you can chat now
+      } else {
+        showNotice(`You liked ${card.user.name}. If they like you back, it's a match.`);
+      }
+    } catch (error) {
+      showError(error);
+      if (error.status === 404 || error.status === 409) withoutPassed(userId); // no longer in the list
+    }
+  }
+
+  // POST /api/swipes/passed/:userId/return: back in the deck (which reloads when the Swipe page opens).
+  async function handleReturnPassed(userId) {
+    const name = getUserById(users, userId)?.name || "They";
+    try {
+      await api.returnPassed(userId);
+      withoutPassed(userId);
+      showNotice(`${name} is back in your deck.`);
+    } catch (error) {
+      showError(error);
+      if (error.status === 404 || error.status === 409) withoutPassed(userId);
     }
   }
 
@@ -804,6 +860,7 @@ function App() {
       setSchedulingRequestId(null);
       setMatchedCard(null);
       setThread(null);
+      setPassedState((state) => ({ ...state, items: state.items.filter((item) => item.user.id !== user.id) }));
       applyData(await api.loadAll());
       showNotice(`You blocked ${user.name}. You can undo this in Settings.`);
     } catch (error) {
@@ -910,6 +967,8 @@ function App() {
         { id: "chat", label: "Chat", Icon: MessageCircle, count: chats.reduce((sum, chat) => sum + chat.unread, 0) },
         { id: "requests", label: "Requests", Icon: ArrowLeftRight, count: pendingReceived },
         { id: "sessions", label: "Sessions", Icon: CalendarDays, count: reviewsDue },
+        // On phones, Passed is reached from the Swipe page.
+        { id: "passed", label: "Passed", Icon: History, desktopOnly: true },
         { id: "profile", label: "Profile", Icon: UserRound, desktopOnly: true },
       ];
   const requestTarget = requestTargetId ? getUserById(users, requestTargetId) : null;
@@ -992,8 +1051,31 @@ function App() {
             startRequest(userId, "swap", "swipe");
           }}
           onOpenChat={openChat}
+          onOpenPassed={() => goTo("passed")}
           onOpenProfile={openProfile}
           onReport={startReport}
+        />
+      )}
+
+      {activePage === "passed" && !isAdmin && (
+        <PassedPage
+          passedState={passedState}
+          plan={plan}
+          matchedCard={matchedCard}
+          currentUser={currentUser}
+          skills={skills}
+          onLoad={handleLoadPassed}
+          onLike={handleLikePassed}
+          onReturn={handleReturnPassed}
+          onCloseMatch={() => setMatchedCard(null)}
+          onRequest={(userId) => {
+            setMatchedCard(null);
+            startRequest(userId, "swap", "swipe");
+          }}
+          onOpenChat={openChat}
+          onUpgrade={() => goTo("pricing")}
+          onOpenProfile={openProfile}
+          onBack={() => goTo(previousPage === "passed" ? "swipe" : previousPage)}
         />
       )}
 

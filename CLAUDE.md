@@ -1,6 +1,6 @@
 # SkillSwap: start here
 
-Handoff for a new session. Read this file, then `AGENTS.md` (loaded at the bottom: hard rules, design system, data shapes, full decisions log). Endpoints are in `docs/backend.md`, components in `docs/README.md`.
+Handoff for a new session. Read this file, then `AGENTS.md` (loaded at the bottom: hard rules, design system, data shapes, full decisions log). Endpoints are in `docs/backend.md`, components in `docs/README.md`. `README.md` (root) is the short overview for the professor: keep it in sync when features, setup or demo logins change.
 
 ## Rules (always)
 
@@ -16,10 +16,10 @@ Handoff for a new session. Read this file, then `AGENTS.md` (loaded at the botto
 A web app where people trade skills instead of paying for lessons: each user lists skills to teach and to learn, gets matched with people where the swap works both ways, sends requests, schedules sessions, chats, and reviews each other. School project.
 
 - **Frontend:** React 19 + Vite in `client/`. No router (page switching is `activePage` state in `App.jsx`), no state library, plain CSS (`client/src/index.css`).
-- **Backend:** Express 5 + Mongoose in `server/`, MongoDB Atlas. Socket.io for live updates, Nodemailer for email, Stripe (test mode only, code ready, no keys set).
+- **Backend:** Express 5 + Mongoose in `server/`, MongoDB Atlas. Socket.io for live updates, email through Resend (HTTPS API) or Gmail SMTP (Nodemailer), Stripe (test mode only, code ready, no keys set).
 - **Login:** scrypt password hashes, random session token in an HttpOnly cookie, only its SHA-256 hash stored (`AuthSession`).
 
-## The 7 phases (all built, each one commit)
+## The 7 phases and later work (each one commit)
 
 | Phase | Commit | Added |
 |---|---|---|
@@ -33,6 +33,7 @@ A web app where people trade skills instead of paying for lessons: each user lis
 | 5 Premium | `a46df27` | Free/Premium plans, daily limits, `requirePremium`, filters, likes, boost, pricing page, demo upgrade, Stripe test mode, admin grant/revoke |
 | 6 Chat | `3420b28` | Socket.io chat (pushes only; changes go through the API), read receipts, notifications bell, session reminders, live page refresh |
 | 7 Extras | `97e8ce3` | Edit/cancel sessions, Jitsi links, .ics files, skill search, email confirmation + password reset, badges |
+| Undo, Passed, Resend | (2026-12-06) | 1 free undo a day (Premium unlimited), Premium Passed list (Like / Return to deck), Resend email provider, root README |
 
 ## Conventions
 
@@ -80,16 +81,17 @@ cd client; npm run dev -- --host      # site on :5173; --host lets other devices
 
 - `cd server; npm run seed` wipes and refills the database in `.env`. It refuses names not ending in `_dev` / `_test`. Check `DB_NAME=skillswap_dev` first.
 - `npm run make-admin -- someone@email.com` promotes a user on any database (asks for "yes", logged in the admin log).
-- `npm run test-email -- me@email.com` checks the SMTP settings (Gmail with an app password). Without SMTP settings, development prints email links in the server terminal.
+- **Email provider:** `RESEND_API_KEY` set → Resend; else complete SMTP settings → Gmail SMTP; else development prints links in the server terminal. `MAIL_FROM` is shared (Resend: an address on the verified domain; Gmail: the Gmail address). The server prints the provider at startup. The user fills in keys themselves: never ask for them. Resend domain steps (SPF, DKIM, DMARC) are in `docs/README.md`.
+- `npm run test-email -- me@email.com` sends one test message through the active provider and explains failures.
 - `npm run migrate:skills` (dry run) / `-- --apply`: only for the original database, and only when the user asks.
 
 ## Test
 
-There's no automated test suite in the repo. During the phases, API and headless-Chrome scripts ran against a throwaway local MongoDB (`C:\Program Files\MongoDB\Server\5.0\bin\mongod.exe` on port 27099), but they lived in a temporary folder and are probably gone. To check a change:
+There's no automated test suite in the repo. During the phases, API and headless-Chrome scripts ran against a throwaway local MongoDB (`C:\Program Files\MongoDB\Server\5.0\bin\mongod.exe` on port 27099), but they lived in a temporary folder and are probably gone. Puppeteer isn't installed and Python isn't on this PC: drive Chrome through its DevTools port with Node's built-in `WebSocket`. To check a change:
 
 1. `cd client; npx vite build --outDir <temp folder>` (don't leave `client/dist`: Express serves it when present).
-2. Start a throwaway mongod and a test server with `MONGODB_URI=mongodb://127.0.0.1:27099/x DB_NAME=check_test PORT=4099 SEED_PASSWORD=testpass123`, seed it, and test the endpoints (and the UI through Vite with a proxy to 4099).
-3. Never point tests at Atlas. Use a fake SMTP server for email, never the real settings.
+2. Start a throwaway mongod and a test server with `MONGODB_URI=mongodb://127.0.0.1:27099/x DB_NAME=check_test PORT=4099 SEED_PASSWORD=testpass123`, seed it, and test the endpoints (and the UI through Vite with a proxy to 4099). Run `node src/seed.js` / `node src/index.js` directly, **not** `npm run …`: the npm scripts load `server/.env`, which would add the real SMTP / Resend / Atlas settings.
+3. Never point tests at Atlas. Use a fake SMTP server and a stubbed `fetch` for Resend, never the real settings.
 4. `npm audit` in both folders (0 vulnerabilities at the last check; `client/package.json` overrides `ws`, don't run `npm audit fix --force`).
 
 ## Demo logins (`skillswap_dev`)
@@ -98,10 +100,11 @@ All use the demo password `skillswap123` (the seed's default `SEED_PASSWORD`). E
 
 | Account | Email | Notes |
 |---|---|---|
-| Nour (Quick access) | nour@skillswap.test | free plan; most demo data is around her |
+| Nour (Quick access) | nour@skillswap.test | free plan; most demo data is around her; 4 seeded passes (Lena, Omar, Priya, Jonas) for the Passed list: locked until the demo upgrade, and Like on Lena makes a match |
 | Site Admin | admin@skillswap.test | Quick access "admin" button only on this PC |
-| Mateo, Lena, Daniel | mateo@, lena@, daniel@ | Premium |
-| Tomás | tomas@ | Premium, cancelled (keeps it until June 2027) |
+| Mateo, Lena | mateo@, lena@ | Premium (Mateo's skills line up only with Nour, so his deck and Passed list are empty) |
+| Daniel | daniel@ | Premium **expired** in the seed: counts as free |
+| Tomás | tomas@ | Premium, cancelled (keeps it until June 2027); passed on Nour, so his Passed list shows her |
 | Hannah | hannah@ | Top Rated, 5 Sessions badges |
 | Nadia | nadia@ | email not confirmed |
 | Max | max@ | banned (login refused) |
@@ -111,8 +114,8 @@ All use the demo password `skillswap123` (the seed's default `SEED_PASSWORD`). E
 
 - **Original database:** not migrated; its 11 demo users have no email/password. Ask before doing anything with it.
 - **Security:** the Atlas password is short (user's choice for now); no security headers (CSP); rate limits are in memory and reset on restart; Quick access (Nour) works for anyone on the same network in development.
-- **Not tested for real:** Stripe payments (only against a fake server). Real Gmail delivery was not tested end to end.
-- **Hosting:** photos are on local disk (needs a persistent disk or Cloudinary); live updates need a single server process; set `NODE_ENV=production`, `CLIENT_URL`, SMTP.
+- **Not tested for real:** Stripe payments (only against a fake server). Real Gmail and real Resend delivery were not tested end to end (Resend only against a stubbed `fetch`; the user adds the key and verifies a domain themselves).
+- **Hosting:** photos are on local disk (needs a persistent disk or Cloudinary); live updates need a single server process; set `NODE_ENV=production`, an `https://` `CLIENT_URL`, and Resend or SMTP.
 - **Ideas not started:** account settings (change email/password, delete account), code splitting (bundle over 500 kB), a real test suite in the repo.
 - **Date limits:** sessions have no time zone (server date for reminders, local time in .ics).
 

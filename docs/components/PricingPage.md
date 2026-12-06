@@ -26,3 +26,4 @@ Parents: `App`. Children: `PageHeader`.
 
 ## Notes / future backend changes
 - Limits and price come from the server (`src/plans.js`).
+- Comparison rows include undo (`limits.undos` a day free, unlimited Premium) and "See who you passed on" (Premium).

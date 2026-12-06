@@ -45,6 +45,7 @@ SkillSwap is a web platform where people trade knowledge instead of paying for l
 
 ```
 skillswap/
+├── README.md                 (overview for the professor: features, stack, install, demo logins)
 ├── AGENTS.md
 ├── CLAUDE.md                 (handoff summary; imports @AGENTS.md)
 ├── docs/
@@ -79,7 +80,7 @@ skillswap/
 
 Run (two terminals): `cd server && npm run dev` (API, :4000) and `cd client && npm run dev` (http://localhost:5173, proxies `/api` to :4000). First time: `npm install` in both folders. `npm run seed` wipes the database in `MONGODB_URI`.
 Client libraries: react, react-dom, lucide-react (icons), socket.io-client (socket.js only), framer-motion (swipe deck only, components only: no hooks from it); dev: vite, @vitejs/plugin-react. No router, no state library.
-Server libraries: express, mongoose, multer, sharp, stripe, socket.io, nodemailer. Env loaded with Node's `--env-file-if-exists` (no dotenv).
+Server libraries: express, mongoose, multer, sharp, stripe, socket.io, nodemailer. Resend is called with Node's built-in `fetch` (no package). Env loaded with Node's `--env-file-if-exists` (no dotenv).
 
 ## Data shape (MongoDB collections = `client/src/data.js` exports)
 
@@ -121,6 +122,7 @@ Derived values (average rating, match score, user's requests) are **computed** i
 - 2026-12-01 **Phase 5 — Free / Premium:** plans, daily limits, `requirePremium`, Premium filters, likes, boost, undo and practice locks, pricing page, demo upgrade, Stripe test mode (code ready, no keys set, never run against real Stripe), admin grant/revoke.
 - 2026-12-01 **Phase 6 — Chat and notifications:** Socket.io, conversations, read receipts, unread counts, notification bell, reminders, live refresh.
 - 2026-12-01 **Phase 7 — Sessions, search, email, badges:** edit / cancel, Jitsi, .ics, skill search, email confirmation, password reset (Nodemailer), badges.
+- 2026-12-06 **Undo, Passed list, Resend:** free users get 1 undo a day (Premium unlimited, `FREE_LIMITS.undos`, `undosLeft` in plan/deck/undo responses), lock + upgrade prompt when used. PassedPage (Premium): `GET /api/swipes/passed`, Like (`/passed/:userId/like`, match screen on a mutual like) and Return to deck (`/passed/:userId/return`); nav link (desktop) + link under the deck. Pricing rows. Seed passes (sw7–sw11). Email: Resend provider next to SMTP, startup provider line and warnings, link check against `CLIENT_URL`, preview text, `test-email` for both providers. Root README.md for the professor; docs/README.md has the Resend domain steps. Verified: 58 API checks, 31 email checks (stubbed Resend, fake SMTP), 22 headless-Chrome checks at 1440 and 390, 0 audit issues.
 
 **In progress**
 - All 7 feature phases are built.
@@ -193,3 +195,8 @@ Derived values (average rating, match score, user's requests) are **computed** i
 - 2026-12-01 — Email link tokens come after `#` so they never reach servers or other sites; the client removes them from the address bar at once.
 - 2026-12-01 — Express 5 calls the listen callback on failure too: index.js exits when the port is taken.
 - 2026-12-06 — CLAUDE.md became the session handoff (it still imports AGENTS.md). Start new sessions in the `skillswap/` folder so it loads.
+- 2026-12-06 — Undo is no longer Premium-only: free users get 1 a day (supersedes the Phase 5 lock), reset at midnight **UTC** like the other limits. It's counted only after the checks pass and given back if the undo then fails. Undoing doesn't give the swipe back.
+- 2026-12-06 — Passed list: no new model; passes are `Swipe { liked: false }`. Listed only while the person could be in your deck (visibility, no open swap, skills line up); other passes are kept, not shown. Like is one conditional update (`liked: false` → `true`, time set to now); Return deletes the pass. Acting from the list clears `undoableSwipeId` if it pointed there, and undo deletes only if `liked` is unchanged, so a Passed-list like is never undone from the deck.
+- 2026-12-06 — Demo passes are on Nour (free: shows the lock, then the demo upgrade) and Tomás (Premium), not Mateo: Mateo's skills line up only with Nour, with whom he has an open request.
+- 2026-12-06 — The match screen lives in `matchedCard` for both Swipe and Passed; `goTo` clears it when the page changes. MatchScreen got a `keepLabel` prop.
+- 2026-12-06 — Email provider order: `RESEND_API_KEY` → Resend; complete SMTP → SMTP; else terminal (development only). One shared `MAIL_FROM`. Resend through `fetch`, not the `resend` package (no new dependency; npm only installs on the hotspot). `sendMail` throws on any link not starting with `CLIENT_URL`.

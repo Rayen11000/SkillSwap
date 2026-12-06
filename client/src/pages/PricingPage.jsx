@@ -18,7 +18,8 @@ function PricingPage({ plan, onCheckout, onDemoUpgrade, onOpenSettings, onBack }
     { label: "Filter by language, level, location", free: null, premium: "Yes" },
     { label: "Practice partners", free: null, premium: "Yes", hint: "Anyone can accept a practice request." },
     { label: "See who liked you", free: null, premium: "Yes" },
-    { label: "Undo your last swipe", free: null, premium: "Yes" },
+    { label: "Undo your last swipe", free: `${limits.undos} a day`, premium: "Unlimited" },
+    { label: "See who you passed on", free: null, premium: "Yes", hint: "Like them after all, or put them back in your deck." },
     { label: "Boost", free: null, premium: "Once a week" },
     { label: "Premium badge", free: null, premium: "Yes" },
   ];

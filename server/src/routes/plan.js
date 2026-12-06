@@ -17,7 +17,7 @@ async function getMe(req) {
 
 async function planJson(me) {
   const premium = isPremium(me);
-  const [swipes, requests] = await Promise.all([getUsed(me._id, "swipes"), getUsed(me._id, "requests")]);
+  const [swipes, requests, undos] = await Promise.all(["swipes", "requests", "undos"].map((kind) => getUsed(me._id, kind)));
   const left = (kind, used) => (premium ? null : Math.max(0, FREE_LIMITS[kind] - used));
   const nextBoost = me.lastBoostAt ? new Date(me.lastBoostAt.getTime() + BOOST_EVERY) : null;
   return {
@@ -27,6 +27,7 @@ async function planJson(me) {
     renews: premium && Boolean(me.stripeSubscriptionId) && !me.planCancelled,
     swipesLeft: left("swipes", swipes), // null: no limit
     requestsLeft: left("requests", requests),
+    undosLeft: left("undos", undos),
     limits: FREE_LIMITS,
     resetsAt: getResetTime(),
     boost: {
