@@ -1,5 +1,5 @@
 // Socket.io: pushes updates to open browsers. It never changes data; that goes through the API.
-// Rooms: user:<id> (every tab of a user) and session:<hash> (every tab of one login).
+// Rooms: user:<id> (every tab of a user) and session:<sid> (every tab of one login).
 // Works with a single server process; several would need the Redis adapter.
 import { Server } from "socket.io";
 import { getLogin } from "./auth.js";
@@ -26,7 +26,7 @@ export function startRealtime(httpServer) {
     allowRequest: (req, done) => done(null, isAllowedOrigin(req)),
   });
 
-  // The same login cookie as the API.
+  // The same login cookie (JWT + AuthSession row) as the API.
   io.use(async (socket, next) => {
     try {
       const login = await getLogin(socket.request);

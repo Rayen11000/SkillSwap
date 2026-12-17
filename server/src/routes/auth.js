@@ -92,7 +92,7 @@ router.post("/signup", async (req, res) => {
     emailVerified: !canSendLinks(),
   });
   if (user.emailVerified === false) mailVerifyLink(user);
-  await startSession(res, user._id);
+  await startSession(res, user);
   res.status(201).json({ user: accountJson(user) });
 });
 
@@ -120,7 +120,7 @@ router.post("/login", async (req, res) => {
     const upgraded = await hashPassword(password);
     await User.updateOne({ _id: user._id, passwordHash: user.passwordHash }, { passwordHash: upgraded });
   }
-  await startSession(res, user._id);
+  await startSession(res, user);
   res.json({ user: accountJson(user) });
 });
 
@@ -129,7 +129,7 @@ router.post("/quick", async (req, res) => {
   const user = req.body.as === "admin" ? await getQuickAdmin(req) : await getQuickLoginUser();
   if (!user) throw new HttpError(404, "Quick access isn't available.");
   if (user.banned) throw new HttpError(403, SUSPENDED);
-  await startSession(res, user._id);
+  await startSession(res, user);
   res.json({ user: accountJson(user) });
 });
 

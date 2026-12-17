@@ -25,7 +25,7 @@ Example: Nour teaches Arabic and wants to learn guitar; Mateo teaches guitar and
 | Live updates | Socket.io |
 | Email | Resend or Gmail SMTP (Nodemailer); links printed in the terminal when neither is set up |
 | Payments | Stripe (test mode only) |
-| Security | scrypt password hashes, HttpOnly session cookie (only its hash stored), server-side validation and permission checks on every route |
+| Security | scrypt password hashes, JWT login token (jsonwebtoken) in an HttpOnly cookie, checked against a session row so logout, bans and password resets end it at once; server-side validation and permission checks on every route |
 
 The frontend deliberately uses only React's `useState` and `useEffect`, with no router or state library. Every rule (limits, Premium features, who can see whom) is checked on the server.
 
@@ -43,6 +43,8 @@ cd ../server
 cp .env.example .env
 #    MONGODB_URI=mongodb://127.0.0.1:27017/skillswap   (local MongoDB) or your Atlas connection string
 #    DB_NAME=skillswap_dev                              (the seed only runs on names ending in _dev or _test)
+#    JWT_SECRET=<generate one: node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))">
+#                                                       (required in production; without it development warns and logs everyone out on restart)
 
 # 3. Fill the database with demo data (wipes that database first)
 npm run seed

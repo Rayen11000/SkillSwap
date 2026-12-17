@@ -25,6 +25,7 @@ import { requireAuth, requireAdmin } from "./auth.js";
 import { UPLOADS_DIR } from "./storage.js";
 import User from "./models/User.js";
 import { describeMail, getMailWarnings } from "./mail.js";
+import { checkJwtSecret } from "./jwtSecret.js";
 
 const app = express();
 app.set("trust proxy", "loopback");
@@ -96,6 +97,7 @@ app.use((error, req, res, next) => {
   res.status(500).json({ error: "Something went wrong on the server." });
 });
 
+checkJwtSecret(); // production stops here without a strong JWT_SECRET
 await connectDb();
 // Data from before structured skills can't be read (and could be overwritten) by this version.
 const hasOldSkills = { $or: [{ skillsToTeach: { $type: "string" } }, { skillsToLearn: { $type: "string" } }] };

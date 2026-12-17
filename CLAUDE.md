@@ -5,7 +5,7 @@ Handoff for a new session. Read this file, then `AGENTS.md` (loaded at the botto
 ## Rules (always)
 
 1. **Database:** develop on `skillswap_dev` only (`DB_NAME=skillswap_dev` in `server/.env`). **Never read from, write to, seed or migrate the original `skillswap` database without asking first.** It holds the user's real accounts and still has the pre-Phase-2 skill format.
-2. **Secrets:** never ask for, print, log, copy or commit anything from `server/.env` (Atlas URI, SMTP password, Stripe keys). Check settings by variable *name* only. If the user pastes a secret, don't use or store it; tell them to revoke it.
+2. **Secrets:** never ask for, print, log, copy or commit anything from `server/.env` (Atlas URI, JWT_SECRET, SMTP password, Stripe keys). Check settings by variable *name* only. If the user pastes a secret, don't use or store it; tell them to revoke it.
 3. **Plan before coding:** for any feature or larger change, send a short plan (files, models, packages, conflicts with existing rules) and wait for an OK.
 4. **Commit after each piece of work**, with a clear message. Run the build and the relevant checks first. Never commit `server/.env` or `server/uploads/avatars/*`.
 5. Follow the hard rules in `AGENTS.md`: only `useState`/`useEffect`; API calls only via `client/src/api.js` from `App`; one doc per component in `docs/components/`; server-side validation for every change; design tokens from `docs/design-system.md`.
@@ -17,7 +17,7 @@ A web app where people trade skills instead of paying for lessons: each user lis
 
 - **Frontend:** React 19 + Vite in `client/`. No router (page switching is `activePage` state in `App.jsx`), no state library, plain CSS (`client/src/index.css`).
 - **Backend:** Express 5 + Mongoose in `server/`, MongoDB Atlas. Socket.io for live updates, email through Resend (HTTPS API) or Gmail SMTP (Nodemailer), Stripe (test mode only, code ready, no keys set).
-- **Login:** scrypt password hashes, random session token in an HttpOnly cookie, only its SHA-256 hash stored (`AuthSession`).
+- **Login:** scrypt password hashes; a JWT `{ userId, role, sid }` (jsonwebtoken, HS256, 30 days, `JWT_SECRET`) in an HttpOnly SameSite=Lax cookie. `requireAuth` and the socket verify it, then require the `AuthSession` row `sid` and an unbanned user, so logout, ban and reset still end logins at once.
 
 ## The 7 phases and later work (each one commit)
 
@@ -34,6 +34,7 @@ A web app where people trade skills instead of paying for lessons: each user lis
 | 6 Chat | `3420b28` | Socket.io chat (pushes only; changes go through the API), read receipts, notifications bell, session reminders, live page refresh |
 | 7 Extras | `97e8ce3` | Edit/cancel sessions, Jitsi links, .ics files, skill search, email confirmation + password reset, badges |
 | Undo, Passed, Resend | (2026-12-06) | 1 free undo a day (Premium unlimited), Premium Passed list (Like / Return to deck), Resend email provider, root README |
+| JWT login | (2026-12-17) | `jsonwebtoken`, token in the same HttpOnly cookie, still revocable through `AuthSession`, `JWT_SECRET` startup check |
 
 ## Conventions
 
@@ -71,6 +72,7 @@ cd server; npm run dev                # API on :4000 (restarts on file changes)
 cd client; npm run dev -- --host      # site on :5173; --host lets other devices on the Wi-Fi connect
 ```
 
+- **JWT_SECRET:** the user puts it in `server/.env` themselves (`node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`). Without it development prints a warning and logs everyone out on each restart; production won't start.
 - **First time / after pulling:** `npm install` in both folders. The user's usual network blocks the npm registry: installs only work on their phone hotspot.
 - **Other devices:** open `http://<PC Wi-Fi IPv4>:5173` (find it with `ipconfig`). Set `CLIENT_URL=http://<that IP>:5173` in `server/.env` so email links work there, then restart the backend.
 - **"Could not connect to MongoDB" / connection closed:** the current internet address isn't allowed in Atlas → Network Access. The user adds it in the Atlas website.
@@ -90,7 +92,7 @@ cd client; npm run dev -- --host      # site on :5173; --host lets other devices
 There's no automated test suite in the repo. During the phases, API and headless-Chrome scripts ran against a throwaway local MongoDB (`C:\Program Files\MongoDB\Server\5.0\bin\mongod.exe` on port 27099), but they lived in a temporary folder and are probably gone. Puppeteer isn't installed and Python isn't on this PC: drive Chrome through its DevTools port with Node's built-in `WebSocket`. To check a change:
 
 1. `cd client; npx vite build --outDir <temp folder>` (don't leave `client/dist`: Express serves it when present).
-2. Start a throwaway mongod and a test server with `MONGODB_URI=mongodb://127.0.0.1:27099/x DB_NAME=check_test PORT=4099 SEED_PASSWORD=testpass123`, seed it, and test the endpoints (and the UI through Vite with a proxy to 4099). Run `node src/seed.js` / `node src/index.js` directly, **not** `npm run …`: the npm scripts load `server/.env`, which would add the real SMTP / Resend / Atlas settings.
+2. Start a throwaway mongod and a test server with `MONGODB_URI=mongodb://127.0.0.1:27099/x DB_NAME=check_test PORT=4099 SEED_PASSWORD=testpass123 JWT_SECRET=<random, made in the test script>`, seed it, and test the endpoints (and the UI through Vite with a proxy to 4099). Run `node src/seed.js` / `node src/index.js` directly, **not** `npm run …`: the npm scripts load `server/.env`, which would add the real SMTP / Resend / Atlas settings.
 3. Never point tests at Atlas. Use a fake SMTP server and a stubbed `fetch` for Resend, never the real settings.
 4. `npm audit` in both folders (0 vulnerabilities at the last check; `client/package.json` overrides `ws`, don't run `npm audit fix --force`).
 

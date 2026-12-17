@@ -19,7 +19,7 @@ SkillSwap is a web platform where people trade knowledge instead of paying for l
 - Frontend: React (Vite)
 - Backend: Express 5 (Node.js), in `server/`
 - Database: MongoDB (Atlas) via Mongoose
-- **Current phase: full stack.** The React app loads and saves everything through the API; `client/src/data.js` is seed data. Real accounts: sign up / log in / log out with hashed passwords and cookie sessions stored in MongoDB.
+- **Current phase: full stack.** The React app loads and saves everything through the API; `client/src/data.js` is seed data. Real accounts: sign up / log in / log out with hashed passwords and a JWT in an HttpOnly cookie, checked against sessions stored in MongoDB.
 
 ## Hard rules
 
@@ -65,11 +65,12 @@ skillswap/
         ├── App.jsx           (root state + page switching)
         └── main.jsx
 └── server/
-    ├── .env                  (MONGODB_URI, PORT, QUICK_LOGIN_USER_ID, QUICK_LOGIN_ADMIN_ID, SEED_PASSWORD — secret, git-ignored)
+    ├── .env                  (MONGODB_URI, PORT, JWT_SECRET, QUICK_LOGIN_USER_ID, QUICK_LOGIN_ADMIN_ID, SEED_PASSWORD — secret, git-ignored)
     └── src/
         ├── index.js          (Express app)
         ├── db.js             (Mongo connection)
-        ├── auth.js           (passwords, sessions, requireAuth)
+        ├── auth.js           (passwords, JWT sessions, requireAuth)
+        ├── jwtSecret.js      (JWT_SECRET check)
         ├── upload.js         (Multer + sharp)
         ├── storage.js        (photo files; swap for Cloudinary here)
         ├── models/           (Mongoose schemas)
@@ -80,7 +81,7 @@ skillswap/
 
 Run (two terminals): `cd server && npm run dev` (API, :4000) and `cd client && npm run dev` (http://localhost:5173, proxies `/api` to :4000). First time: `npm install` in both folders. `npm run seed` wipes the database in `MONGODB_URI`.
 Client libraries: react, react-dom, lucide-react (icons), socket.io-client (socket.js only), framer-motion (swipe deck only, components only: no hooks from it); dev: vite, @vitejs/plugin-react. No router, no state library.
-Server libraries: express, mongoose, multer, sharp, stripe, socket.io, nodemailer. Resend is called with Node's built-in `fetch` (no package). Env loaded with Node's `--env-file-if-exists` (no dotenv).
+Server libraries: express, mongoose, multer, sharp, stripe, socket.io, nodemailer, jsonwebtoken. Resend is called with Node's built-in `fetch` (no package). Env loaded with Node's `--env-file-if-exists` (no dotenv).
 
 ## Data shape (MongoDB collections = `client/src/data.js` exports)
 
@@ -123,6 +124,8 @@ Derived values (average rating, match score, user's requests) are **computed** i
 - 2026-12-01 **Phase 6 — Chat and notifications:** Socket.io, conversations, read receipts, unread counts, notification bell, reminders, live refresh.
 - 2026-12-01 **Phase 7 — Sessions, search, email, badges:** edit / cancel, Jitsi, .ics, skill search, email confirmation, password reset (Nodemailer), badges.
 - 2026-12-06 **Undo, Passed list, Resend:** free users get 1 undo a day (Premium unlimited, `FREE_LIMITS.undos`, `undosLeft` in plan/deck/undo responses), lock + upgrade prompt when used. PassedPage (Premium): `GET /api/swipes/passed`, Like (`/passed/:userId/like`, match screen on a mutual like) and Return to deck (`/passed/:userId/return`); nav link (desktop) + link under the deck. Pricing rows. Seed passes (sw7–sw11). Email: Resend provider next to SMTP, startup provider line and warnings, link check against `CLIENT_URL`, preview text, `test-email` for both providers. Root README.md for the professor; docs/README.md has the Resend domain steps. Verified: 58 API checks, 31 email checks (stubbed Resend, fake SMTP), 22 headless-Chrome checks at 1440 and 390, 0 audit issues.
+
+- 2026-12-17 **JWT login:** `jsonwebtoken`; login/signup/quick sign `{ userId, role, sid }` (HS256, 30 days) into the existing HttpOnly SameSite=Lax cookie; `requireAuth` and the Socket.io login verify it, then require the `AuthSession` row and an unbanned user; clear 401 messages (missing / expired / invalid / ended); `JWT_SECRET` checked at startup (production exits, development warns and uses a temporary secret). Verified: 67 API + socket checks (forged, alg none, HS512, expired, wrong secret, unknown sid, logout, ban, reset, admin, Premium, requireVerified, CSRF, production Secure cookie and startup refusal), 14 headless-Chrome checks through Vite (HttpOnly, no localStorage, live chat, logout), build, 0 audit issues.
 
 **In progress**
 - All 7 feature phases are built.
@@ -200,3 +203,7 @@ Derived values (average rating, match score, user's requests) are **computed** i
 - 2026-12-06 — Demo passes are on Nour (free: shows the lock, then the demo upgrade) and Tomás (Premium), not Mateo: Mateo's skills line up only with Nour, with whom he has an open request.
 - 2026-12-06 — The match screen lives in `matchedCard` for both Swipe and Passed; `goTo` clears it when the page changes. MatchScreen got a `keepLabel` prop.
 - 2026-12-06 — Email provider order: `RESEND_API_KEY` → Resend; complete SMTP → SMTP; else terminal (development only). One shared `MAIL_FROM`. Resend through `fetch`, not the `resend` package (no new dependency; npm only installs on the hotspot). `sendMail` throws on any link not starting with `CLIENT_URL`.
+- 2026-12-17 — Login is a JWT (course requirement) but stays revocable: `jwt.sign({ userId, role, sid })` with `sid` = `AuthSession._id`. `jwt.verify` alone is never enough: the row must exist and the user must not be banned, so logout, ban and reset still end logins at once (supersedes the "not JWT" part of 2026-11-26; the cookie and CSRF rules are unchanged). The token stays in the HttpOnly cookie, never localStorage (XSS can't steal it).
+- 2026-12-17 — Only HS256 is accepted (`algorithms: ["HS256"]`), so a token can't pick `none` or another algorithm. `role` in the token is informational: permissions are read from the database on every request.
+- 2026-12-17 — `sid` is stored as is (not hashed like link tokens): a leaked database alone still gives no working login, because a token also needs `JWT_SECRET`.
+- 2026-12-17 — `JWT_SECRET` ≥ 32 characters. Production exits without it; development warns and uses a random per-run secret. Scripts (seed, make-admin) don't need it. Old random-token cookies fail `jwt.verify`: everyone was logged out once.

@@ -33,6 +33,7 @@ Production-style: `cd client && npm run build`, then `cd server && npm start` se
 | `MAIL_FROM` | Email sender for both providers, e.g. `SkillSwap <hello@yourdomain.com>` |
 | `RESEND_API_KEY` | Email through Resend. When set, Resend is used (even if SMTP is filled in). See docs/README.md |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` | Email through SMTP (Gmail), used when `RESEND_API_KEY` is empty. See docs/README.md |
+| `JWT_SECRET` | Signs the login tokens (JWT). At least 32 characters; generate with `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`. Production refuses to start without it; development warns and uses a temporary one (logins end on restart). Changing it logs everyone out |
 | `SEED_PASSWORD` | Password `npm run seed` gives every demo user (default `skillswap123`) |
 | `NODE_ENV` | Set to `production` when deployed: adds `Secure` to the login cookie and disables Quick access |
 
@@ -42,7 +43,8 @@ Production-style: `cd client && npm run build`, then `cd server && npm start` se
 
 - `src/index.js` — Express app, routes, error handler, serves `client/dist` when built.
 - `src/db.js` — connects with Mongoose; prints a clear message if the URL is missing or wrong. Retries with public DNS if the Atlas lookup is refused (Windows).
-- `src/auth.js` — password hashing (scrypt), login sessions, the `requireAuth` middleware, failed-login limiter.
+- `src/auth.js` — password hashing (scrypt), login sessions (JWT + `AuthSession`), the `requireAuth` middleware, failed-login limiter.
+- `src/jwtSecret.js` — reads and checks `JWT_SECRET` at startup.
 - `src/upload.js` — Multer (memory only) + sharp: checks and rebuilds uploaded photos.
 - `src/storage.js` — saves and deletes photo files in `server/uploads/avatars/` (git-ignored). The only file to change for Cloudinary.
 - `src/constants.js` — languages, levels, request types. `src/matching.js` — practice rules.
@@ -56,9 +58,9 @@ Production-style: `cd client && npm run build`, then `cd server && npm start` se
 ## How login works
 
 - **Sign up** stores the user with a `passwordHash` (scrypt N=32768 r=8 p=3 + random salt, never the password itself; older hashes are upgraded at the next login). Emails are unique and stored lowercase.
-- **Log in** checks the password and creates an `AuthSession` row. The browser gets a random token in an `HttpOnly; SameSite=Lax` cookie (`skillswap_session`, 30 days). The database only stores a SHA-256 hash of the token; MongoDB deletes expired rows itself (TTL index).
-- Every data route goes through `requireAuth`, which turns the cookie into `req.userId`. No cookie or an expired one → 401, and the site shows the login screen.
-- **Log out** deletes the session row and clears the cookie.
+- **Log in / sign up / Quick access** check the account and create an `AuthSession` row with a random id (`sid`). The server signs a JWT `jwt.sign({ userId, role, sid }, JWT_SECRET, { expiresIn: "30d" })` (HS256) and sends it in an `HttpOnly; SameSite=Lax` cookie (`skillswap_session`, 30 days, `Secure` in production). It is never in a response body or localStorage. MongoDB deletes expired rows itself (TTL index).
+- Every data route goes through `requireAuth`: `jwt.verify` (HS256 only), then the `sid` row must still exist for that `userId`, then the user must exist and not be banned. It sets `req.userId`, `req.userRole`, `req.isPremium`, `req.isVerified` from the **database**, not the token, so role and plan changes apply at once. 401 messages: no cookie "Please log in to continue.", expired "Your login has expired…", bad signature or shape "Your login isn't valid…", row deleted or user banned "Your session has ended…". The site shows the login screen.
+- **Log out** deletes the session row (even with an expired token), disconnects its sockets and clears the cookie. A ban and a password reset delete all the user's rows, so their tokens stop working at once although still validly signed.
 - Private fields: `email` and `passwordHash` are stripped from every user in API responses; only `/api/auth/me` returns your own email.
 - Protection: same error for unknown email / wrong password; 10 failed logins per IP + email per 15 minutes → 429; non-GET API requests must be JSON (with the SameSite cookie this blocks cross-site forged requests). Photo uploads are multipart and need the `X-Requested-With` header instead.
 - Uploaded photos are public at `/uploads/avatars/...` to anyone with the link. Many hosts erase local files on redeploy: use a persistent disk or Cloudinary there.
@@ -151,7 +153,7 @@ All errors are `{ "error": "message" }` with a 400 / 401 / 403 / 404 / 409 / 415
 
 - **Who can chat:** accepted request (swap or practice) or mutual like, and neither hidden from the other. Checked on every read and send (`requireChat`); otherwise 404. Admins can't read chats.
 - `src/chat.js`: one `Conversation` per pair (`_id` = both ids, sorted); messages are numbered (`seq`), `reads` holds how far each person read. Text is cleaned (control and direction characters) and never treated as HTML.
-- `src/realtime.js` (Socket.io, `/socket.io`): logs in with the same cookie, checks the Origin, and only pushes: `chat:message`, `chat:read`, `chat:changed`, `notifications:changed`, `data:changed`. The one event it receives is `chat:open`. Logging out, a ban and expiry disconnect. One server process only (several need the Redis adapter).
+- `src/realtime.js` (Socket.io, `/socket.io`): logs in with the same cookie (same JWT + session row check), checks the Origin, and only pushes: `chat:message`, `chat:read`, `chat:changed`, `notifications:changed`, `data:changed`. The one event it receives is `chat:open`. Logging out, a ban and expiry disconnect. One server process only (several need the Redis adapter).
 - `src/notify.js`: `notify(userId, type, { actorId, key, renew, ... })`. Never throws. With a `key` a user gets it once (reminders, matches, one per conversation). Deleted after 90 days.
 - `src/reminders.js`: every 15 minutes while the server runs, "your session is tomorrow" (server date).
 
